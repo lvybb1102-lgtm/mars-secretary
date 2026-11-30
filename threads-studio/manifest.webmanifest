@@ -1,0 +1,20 @@
+{
+  "name": "AI 자동화 스레드 스튜디오",
+  "short_name": "스레드 스튜디오",
+  "description": "인공지능 입문자·일반인 대상 30일 1,000명 성장 루틴 & 자동 발행 — 폰에서 바로 쓰는 스레드 스튜디오",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "/mars-secretary/threads-studio/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6EFE4",
+  "theme_color": "#F6EFE4",
+  "categories": ["productivity", "social"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

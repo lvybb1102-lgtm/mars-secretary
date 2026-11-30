@@ -9,3 +9,5 @@ verify_v5_compat.py
 build_mobile.py
 verify_v6_map.py
 verify_v6_extra.py
+threads-studio/shots.py
+threads-studio/shots_sheets.py

@@ -15,6 +15,13 @@
 - 키는 `jarvis-hud`에서 독립 저장(`marshud_gemini_key_v1`)되며, 기존 `field-studio`·비서실 키가 있으면 설정에서 가져올 수 있습니다. 코드·저장소에 키 없음.
 - 단독 파일: `downloads/마르스_자비스_HUD.html` (파일 하나로 실행). 상세는 `jarvis-hud/README.md`.
 
+## 🧵 AI 자동화 스레드 스튜디오 (`/threads-studio/`)
+
+- 주소: https://lvybb1102-lgtm.github.io/mars-secretary/threads-studio/
+- PC(`127.0.0.1:8765`) 스튜디오 화면을 폰용으로 옮긴 단독 HTML PWA. **30일 60편(아침·저녁) 내장 초안 + 첫 댓글 꿀팁**, 최소 루틴 7항목 체크 → 달성률(포스팅 40% + 소통 60%)·연속 출석 실시간 계산, 본문 복사·예약·발행 이력·오늘 복기까지 한 화면.
+- 글 생성은 **내장 한국어 엔진(무료·키 불필요)** 이 기본, OpenAI 키를 넣으면 실제 API 생성. Threads 자동 발행은 하지 않습니다(스레드 앱 열기·공유로 수동 발행, 서버 연동 방법은 앱 안 `🔌 API 연동 안내`).
+- 상태는 기기 localStorage에만 저장(`threads-studio-v1`)되고 JSON 백업/복원이 됩니다. 상세는 `threads-studio/README.md`.
+
 ## 지침(공통 규칙) 기능
 
 - 설정(⚙️) 맨 위 **「📜 비서실 공통 지침」**에서 지침을 직접 입력하거나 `.md`·`.txt` 파일로 불러옵니다.
