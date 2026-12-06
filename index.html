@@ -779,6 +779,15 @@ body{
 .btn.primary:active{background:var(--brown-d);border-color:var(--brown-d)}
 .btn.ghost{background:var(--surface-soft);border-color:var(--line)}
 .btn.danger{background:#FDF3F0;border-color:#EFD5CD;color:var(--danger)}
+/* 카드 안 행동 버튼은 소프트 코랄 — 화면당 진한 코랄은 주 버튼 하나로 */
+.task-actions .btn.primary,
+.staff-foot .btn.primary,
+.sheet-body .btn.primary{
+  background:var(--card);border-color:#E5C3B4;color:var(--brown-d);box-shadow:none;
+}
+.task-actions .btn.primary:active,
+.staff-foot .btn.primary:active,
+.sheet-body .btn.primary:active{background:var(--peach)}
 
 /* ── 카드류 (흰 종이 + 헤어라인) ── */
 .task,.staff,.memo,.empty,.newtask,.box,.gd-stat,.gd-row,.gpt-price,.seg,.price-tbl,.attach-chip{
@@ -4190,7 +4199,7 @@ body{
       return;
     }
     inp.placeholder = window.innerWidth <= 480
-      ? '지시를 내려주세요 (@all)'
+      ? '지시를 내려주세요'
       : '대장님, 지시를 내려주세요 (@all 또는 @니케)';
   }
 
