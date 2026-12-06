@@ -9,9 +9,12 @@
   "id": "/mars-secretary/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6EFE4",
-  "theme_color": "#F7F3EB",
-  "categories": ["productivity", "business"],
+  "background_color": "#FAF9F5",
+  "theme_color": "#FAF9F5",
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

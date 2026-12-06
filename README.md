@@ -3,6 +3,7 @@
 스마트폰 브라우저에서 단독으로 실행되는 「마르스 비서실」 웹앱입니다.
 
 - 주소: https://lvybb1102-lgtm.github.io/mars-secretary/
+- 디자인 기준서: [`DESIGN.md`](./DESIGN.md) — Claude(따뜻한 크림·테라코타) × Notion(흰 카드·헤어라인·단단한 타이포). 화면을 고칠 때는 이 문서의 토큰만 씁니다.
 - 안드로이드 크롬: 주소를 연 뒤 오른쪽 위 ⋮ → **홈 화면에 추가**(또는 설치) → 앱처럼 실행
 - 모든 대화·작업·메모·**지침**은 **각 기기 브라우저의 localStorage**에만 저장됩니다. 서버로 전송되지 않습니다.
 - AI 응답을 쓰려면 앱 → 설정(⚙️)에서 본인의 Google AI Studio 키(또는 OpenAI 키)를 넣습니다. 키는 그 기기 브라우저에만 저장되며 이 저장소에는 들어 있지 않습니다.
@@ -35,7 +36,7 @@
 |---|---|
 | `index.html` | 앱 전체(HTML·CSS·JS 단일 파일) |
 | `manifest.webmanifest` | 홈 화면 아이콘·앱 이름·standalone 설정 |
-| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v6` |
+| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v7` |
 | `assets/office-map.jpg` | 🗺️ 클레이 3D 오피스 맵 일러스트(1,200×960 · 약 180KB) |
 | `icon-192.png` · `icon-512.png` · `icon-maskable-512.png` · `apple-touch-icon.png` | 왕관 아이콘 |
 
