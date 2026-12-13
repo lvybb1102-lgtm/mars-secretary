@@ -659,6 +659,9 @@
 
 <script>
 (function(){
+  function mark(msg){ document.documentElement.setAttribute('data-jserr', String(msg)); }
+  window.addEventListener('error', function(e){ mark((e.message || 'error') + ' @' + (e.lineno || 0)); });
+
   var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
   var visible = cards.slice();
@@ -674,6 +677,7 @@
   var capUse = document.getElementById('capUse');
   var capPrompt = document.getElementById('capPrompt');
   var capOrig = document.getElementById('capOrig');
+  var lbClose = document.getElementById('lbClose');
 
   tabs.forEach(function(tab){
     tab.addEventListener('click', function(){
@@ -688,24 +692,33 @@
   });
 
   function openAt(i){
-    if (!visible.length) return;
-    current = (i + visible.length) % visible.length;
-    var card = visible[current];
-    var img = card.querySelector('.shot img');
-    var chips = card.querySelector('.chips').cloneNode(true);
-    lbImg.src = img.getAttribute('src');
-    lbImg.alt = img.getAttribute('alt') || '';
-    capChips.innerHTML = chips.innerHTML;
-    capKo.textContent = card.querySelector('.ko').textContent;
-    capEn.textContent = card.querySelector('.en').textContent;
-    capDesc.textContent = card.querySelector('.desc').textContent;
-    capUse.querySelector('p').textContent = card.querySelector('.use p').textContent;
-    capPrompt.textContent = card.querySelector('details.prompt .p').textContent;
-    capOrig.href = img.getAttribute('src');
-    lbCount.textContent = (current + 1) + ' / ' + visible.length;
-    lb.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    document.getElementById('lbClose').focus();
+    try{
+      if (!visible.length) return;
+      current = (i + visible.length) % visible.length;
+      var card = visible[current];
+      if (!card) return;
+      var img = card.querySelector('.shot img');
+      var chips = card.querySelector('.chips');
+      var ko = card.querySelector('.ko');
+      var en = card.querySelector('.en');
+      var desc = card.querySelector('.desc');
+      var useTxt = card.querySelector('.use p');
+      var pr = card.querySelector('details.prompt .p');
+      lbImg.src = img.getAttribute('src');
+      lbImg.alt = img.getAttribute('alt') || '';
+      capChips.innerHTML = chips ? chips.innerHTML : '';
+      capKo.textContent = ko ? ko.textContent : '';
+      capEn.textContent = en ? en.textContent : '';
+      capDesc.textContent = desc ? desc.textContent : '';
+      var useP = capUse.querySelector('p');
+      if (useP) useP.textContent = useTxt ? useTxt.textContent : '';
+      capPrompt.textContent = pr ? pr.textContent : '';
+      capOrig.href = img.getAttribute('src');
+      lbCount.textContent = (current + 1) + ' / ' + visible.length;
+      lb.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      lbClose.focus();
+    }catch(err){ mark(err && err.message ? err.message : err); }
   }
   function close(){
     lb.classList.remove('open');
@@ -713,15 +726,17 @@
     lbImg.removeAttribute('src');
   }
 
-  cards.forEach(function(card){
-    var btn = card.querySelector('.shot');
-    btn.addEventListener('click', function(){
-      var i = visible.indexOf(card);
-      openAt(i < 0 ? 0 : i);
-    });
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    var btn = t && t.closest ? t.closest('.shot') : null;
+    if (!btn) return;
+    var card = btn.closest('.card');
+    if (!card) return;
+    var i = visible.indexOf(card);
+    openAt(i < 0 ? 0 : i);
   });
 
-  document.getElementById('lbClose').addEventListener('click', close);
+  lbClose.addEventListener('click', close);
   document.getElementById('lbPrev').addEventListener('click', function(e){ e.stopPropagation(); openAt(current - 1); });
   document.getElementById('lbNext').addEventListener('click', function(e){ e.stopPropagation(); openAt(current + 1); });
   lb.addEventListener('click', function(e){
