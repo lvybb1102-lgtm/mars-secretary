@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>마르스 · 니케 차트 공부방</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1a2333;
+      --border: #263248;
+      --text: #eef2f8;
+      --muted: #8fa0bc;
+      --up: #ef4444;      /* 한국식 상승: 빨강 */
+      --down: #3b82f6;    /* 한국식 하락: 파랑 */
+      --accent: #a78bfa;  /* 니케 라일락 */
+      --gold: #f59e0b;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      font-size: 14px; line-height: 1.5;
+    }
+    .app { max-width: 1120px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+    /* 상단 헤더 */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+    .brand-badge {
+      background: rgba(167, 139, 250, 0.16); color: var(--accent);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .mode-tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .mode-tab {
+      border: 0; background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 7px;
+      font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .mode-tab.active { background: var(--accent); color: #0b0f17; }
+
+    /* 종목·패턴 선택 바 */
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip.active { border-color: var(--accent); background: rgba(167, 139, 250, 0.2); color: #fff; }
+    .chip.tool-on { border-color: var(--gold); background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+    .chip.small { padding: 4px 8px; font-size: 11px; }
+
+    /* 시세 요약 바 */
+    .ticker-bar {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    }
+    .ticker-left { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .ticker-name { font-size: 16px; font-weight: 800; }
+    .ticker-price { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .ticker-chg { font-size: 13px; font-weight: 700; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .ohlc-readout { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 8px; }
+    .status-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+    .status-pill.live { color: #34d399; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.12); }
+
+    /* 차트 캔버스 영역 */
+    .chart-wrap {
+      position: relative; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px; overflow: hidden;
+    }
+    canvas#chartCanvas {
+      width: 100%; height: 420px; display: block; cursor: crosshair; touch-action: pan-y;
+    }
+    @media (max-width: 640px) {
+      canvas#chartCanvas { height: 350px; }
+    }
+    .chart-hint {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      margin-top: 6px; font-size: 11px; color: var(--muted);
+    }
+
+    /* 니케의 차트 교실 */
+    .school {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .school-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .school-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .progress-pill { font-size: 12px; color: var(--accent); font-weight: 700; }
+    .lesson-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .lesson-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      padding: 7px 11px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .lesson-btn.active { border-color: var(--accent); background: rgba(167, 139, 250, 0.18); color: #fff; }
+    .lesson-btn.done { border-color: rgba(16, 185, 129, 0.5); }
+
+    .lesson-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .lesson-card h3 { margin: 0; font-size: 15px; color: #fff; }
+    .lesson-nike {
+      background: rgba(167, 139, 250, 0.1); border-left: 3px solid var(--accent);
+      padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #e2e8f0;
+    }
+    .lesson-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .lesson-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-size: 12.5px;
+    }
+    .lesson-box b { display: block; margin-bottom: 4px; color: #f8fafc; }
+    .lesson-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .btn-primary {
+      background: var(--accent); color: #0b0f17; border: 0; border-radius: 8px;
+      padding: 8px 14px; font-weight: 800; font-size: 12.5px; cursor: pointer;
+    }
+    .btn-ghost {
+      background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 12px; font-weight: 600; font-size: 12px; cursor: pointer;
+    }
+    .footer-note { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0 14px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- 상단 -->
+  <div class="topbar">
+    <div class="brand">
+      <span>📈 마르스 · 니케 차트 공부방</span>
+      <span class="brand-badge">개인 학습용 · 0원</span>
+    </div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tabStudy" onclick="setMode('study')">🎓 차트 공부 패턴</button>
+      <button class="mode-tab" id="tabLive" onclick="setMode('live')">⚡ 업비트 실시간</button>
+    </div>
+  </div>
+
+  <!-- 컨트롤 바 -->
+  <div class="controls">
+    <div class="chip-row" id="symbolChips"></div>
+    <div class="chip-row" id="tfChips" style="display:none;"></div>
+    <div class="chip-row">
+      <button class="chip small active" id="btnMA" onclick="toggleInd('ma')">이평선 5·20·60</button>
+      <button class="chip small" id="btnBB" onclick="toggleInd('bb')">볼린저밴드</button>
+      <button class="chip small active" id="btnVOL" onclick="toggleInd('vol')">거래량</button>
+      <button class="chip small active" id="btnRSI" onclick="toggleInd('rsi')">RSI(14)</button>
+      <button class="chip small" id="btnDraw" onclick="toggleDraw()">📏 지지·저항선 긋기</button>
+      <button class="chip small" onclick="clearLines()">선 지우기</button>
+    </div>
+  </div>
+
+  <!-- 시세 요약 -->
+  <div class="ticker-bar">
+    <div class="ticker-left">
+      <span class="ticker-name" id="tName">-</span>
+      <span class="ticker-price" id="tPrice">-</span>
+      <span class="ticker-chg" id="tChg">-</span>
+      <span class="status-pill" id="tStatus">샘플 데이터</span>
+    </div>
+    <div class="ohlc-readout" id="ohlcReadout">
+      차트 위에 마우스나 손가락을 올리면 시·고·저·종가와 거래량이 보입니다.
+    </div>
+  </div>
+
+  <!-- 차트 캔버스 -->
+  <div class="chart-wrap">
+    <canvas id="chartCanvas"></canvas>
+    <div class="chart-hint">
+      <span>🔴 빨강 = 상승(양봉) · 🔵 파랑 = 하락(음봉) · 선 긋기 켜고 터치하면 내 브라우저에 저장돼요</span>
+      <span id="lineCountText">저장된 내 선: 0개</span>
+    </div>
+  </div>
+
+  <!-- 니케의 차트 교실 -->
+  <div class="school">
+    <div class="school-head">
+      <div class="school-title">🦉 니케의 차트 교실 (초보 5단계)</div>
+      <div class="progress-pill" id="progressPill">학습 완료 0 / 5</div>
+    </div>
+    <div class="lesson-tabs" id="lessonTabs"></div>
+    <div class="lesson-card" id="lessonCard"></div>
+  </div>
+
+  <div class="footer-note">
+    공부 데이터는 학습용 패턴이며, 업비트 실시간은 api.upbit.com 공개 시세를 직접 불러옵니다. 내가 그린 선과 진도는 내 기기에만 저장됩니다.
+  </div>
+</div>
+
+<script>
+// ==================== 1. 상태 & 저장 ====================
+const state = {
+  mode: 'study', // 'study' | 'live'
+  studyId: 'uptrend',
+  liveSymbol: 'KRW-BTC',
+  liveTf: 'days', // 'minutes/15' | 'minutes/60' | 'days'
+  ind: { ma: true, bb: false, vol: true, rsi: true },
+  drawMode: false,
+  candles: [],
+  hoverIdx: -1,
+  activeLesson: 0,
+  doneLessons: JSON.parse(localStorage.getItem('mars_chart_done') || '[]'),
+  userLines: JSON.parse(localStorage.getItem('mars_chart_lines') || '{}'),
+  liveTimer: null,
+  pinIdx: null,
+  pinText: ''
+};
+
+// ==================== 2. 공부용 4대 패턴 생성 ====================
+function makePatternData(type) {
+  const arr = [];
+  const baseDate = new Date(2026, 8, 1);
+  let price = 50000;
+  const n = 75;
+  for (let i = 0; i < n; i++) {
+    const d = new Date(baseDate.getTime() + i * 86400000);
+    const label = `${d.getMonth()+1}/${d.getDate()}`;
+    let chg = 0, vol = 100000 + ((i * 3719) % 70000);
+    let wickUp = 0.008, wickDown = 0.008;
+
+    if (type === 'uptrend') {
+      // 꾸준한 상승 + 중간 눌림목(35~42일)
+      if (i >= 35 && i <= 42) chg = -0.007;
+      else if (i === 43) { chg = 0.032; vol *= 2.4; }
+      else chg = ((i % 4 === 0) ? -0.006 : 0.011);
+      if (i === 24) { wickDown = 0.028; } // 아랫꼬리 반등
+    } else if (type === 'double_bottom') {
+      // 하락 후 W자 이중바닥(22, 42) + 골든크로스(48)
+      if (i < 22) chg = -0.013;
+      else if (i < 32) chg = 0.011;
+      else if (i < 42) chg = -0.010;
+      else if (i === 48) { chg = 0.042; vol *= 2.8; }
+      else chg = 0.012;
+    } else if (type === 'breakout') {
+      // 긴 박스권 횡보(0~49) 후 50일째 거래량 폭발 돌파
+      if (i < 50) {
+        chg = Math.sin(i * 0.7) * 0.012;
+        vol = 70000 + (i % 5) * 10000;
+      } else if (i === 50) {
+        chg = 0.065; vol = 460000;
+      } else {
+        chg = (i % 3 === 0 ? -0.005 : 0.014); vol = 210000;
+      }
+    } else if (type === 'overheat') {
+      // 급등 과열 후 48일 윗꼬리 장대음봉 + 하락
+      if (i < 46) { chg = (i % 5 === 0 ? -0.004 : 0.022); vol = 180000 + i * 2500; }
+      else if (i === 47) { chg = 0.015; wickUp = 0.055; vol = 420000; } // 긴 윗꼬리 경고
+      else if (i === 48) { chg = -0.045; vol = 390000; }
+      else { chg = -0.015; vol = 140000; }
+    }
+
+    const open = Math.round(price);
+    const close = Math.round(open * (1 + chg));
+    const high = Math.round(Math.max(open, close) * (1 + wickUp));
+    const low = Math.round(Math.min(open, close) * (1 - wickDown));
+    arr.push({ label, open, high, low, close, vol: Math.round(vol) });
+    price = close;
+  }
+  return arr;
+}
+
+const STUDY_ITEMS = [
+  { id: 'uptrend', name: '① 상승 추세·정배열', lessonHint: '5·20·60일선이 나란히 올라가는 건강한 차트' },
+  { id: 'double_bottom', name: '② 이중바닥·골든크로스', lessonHint: '하락이 멈추고 W자 바닥 후 상승 전환' },
+  { id: 'breakout', name: '③ 박스권·거래량 돌파', lessonHint: '지루한 횡보 끝, 대량 거래량으로 천장 돌파' },
+  { id: 'overheat', name: '④ 과열·윗꼬리 주의', lessonHint: 'RSI 70 이상 + 긴 윗꼬리 매도 경고' },
+];
+
+const LIVE_ITEMS = [
+  { id: 'KRW-BTC', name: '비트코인 (BTC)' },
+  { id: 'KRW-ETH', name: '이더리움 (ETH)' },
+  { id: 'KRW-XRP', name: '리플 (XRP)' },
+  { id: 'KRW-SOL', name: '솔라나 (SOL)' },
+];
+
+const TF_ITEMS = [
+  { id: 'minutes/15', name: '15분봉' },
+  { id: 'minutes/60', name: '1시간봉' },
+  { id: 'days', name: '일봉' },
+];
+
+// ==================== 3. 니케의 5단계 레슨 ====================
+const LESSONS = [
+  {
+    title: '1단계 · 양봉(빨강)과 음봉(파랑), 꼬리 읽기',
+    studyId: 'uptrend', pinIdx: 24, pinText: '긴 아랫꼬리 = 바닥 매수세!',
+    nike: '마르스 님, 차트의 가장 기본은 캔들(봉) 하나를 읽는 거예요. 한국 차트는 오르면 빨강, 내리면 파랑입니다!',
+    points: [
+      { h: '몸통(두꺼운 네모)', b: '빨간 몸통은 시가보다 종가가 오른 날(매수 우위), 파란 몸통은 내린 날(매도 우위)입니다.' },
+      { h: '아랫꼬리 (바닥 신호)', b: '장중에 확 빠졌다가 아래에서 사주는 힘이 강해 다시 끌어올리면 긴 아랫꼬리가 생깁니다.' },
+      { h: '윗꼬리 (고점 주의)', b: '많이 올랐는데 위에서 팔아치우는 물량이 쏟아지면 윗꼬리가 길어져요. 고점에선 조심 신호!' }
+    ]
+  },
+  {
+    title: '2단계 · 이동평균선(5·20·60일선)과 골든크로스',
+    studyId: 'double_bottom', pinIdx: 48, pinText: '골든크로스 + 상승 전환!',
+    nike: '이동평균선은 "최근 N일 동안 산 사람들의 평균 가격"이에요. 지금 차트에서 빨강(5일선)이 노랑(20일선)을 뚫고 올라가는 순간을 보세요!',
+    points: [
+      { h: '5일선 · 20일선 · 60일선', b: '5일선은 단기 심리선, 20일선은 한 달 추세(생명선), 60일선은 한 분기 수급선입니다.' },
+      { h: '정배열 (최고의 상태)', b: '위에서부터 5일선 > 20일선 > 60일선 순서로 나란히 올라가면 모두가 수익권이라 추세가 강합니다.' },
+      { h: '골든크로스', b: '짧은 선(5일)이 긴 선(20일)을 아래에서 위로 뚫고 올라갈 때! 추세가 상승으로 바뀐다는 신호예요.' }
+    ]
+  },
+  {
+    title: '3단계 · 지지선과 저항선 (바닥과 천장)',
+    studyId: 'breakout', pinIdx: 50, pinText: '저항선 돌파 = 새 출발!',
+    nike: '사람들은 기억력이 있어서, 전에 반등했던 가격(지지선)에 오면 또 사고, 전에 막혔던 가격(저항선)에 오면 또 팝니다. 직접 선을 그어 보세요!',
+    points: [
+      { h: '지지선 (바닥)', b: '주가가 내려오다 자꾸 멈추고 튀어 오르는 가격대. 여기서 버티면 안전한 매수 자리입니다.' },
+      { h: '저항선 (천장)', b: '올라갈 때마다 번번이 맞고 떨어지는 가격대. 본전 심리로 파는 물량이 몰려 있어요.' },
+      { h: '돌파 매매의 핵심', b: '오랫동안 못 뚫던 저항선을 한 번에 뚫고 올라서면, 옛날 천장이 이제는 든든한 바닥(지지선)으로 바뀝니다.' }
+    ]
+  },
+  {
+    title: '4단계 · 거래량 ("거래량은 속이지 않는다")',
+    studyId: 'breakout', pinIdx: 50, pinText: '거래량 4배 폭발!',
+    nike: '가격은 소수가 잠깐 띄울 수 있어도, 거래량(돈의 크기)은 못 속여요. 아래 막대 그래프가 쑥 솟은 날을 보세요!',
+    points: [
+      { h: '거래량 없는 상승', b: '가격은 오르는데 아래 거래량 막대가 쥐꼬리만 하면, 힘없는 반등이라 다시 빠질 확률이 높아요.' },
+      { h: '바닥·돌파에서의 대량 거래량', b: '평소보다 2~3배 이상 거래량이 터지면서 빨간 양봉이 서면 "큰돈이 들어왔다"는 확실한 신호입니다.' },
+      { h: '고점에서의 대량 거래량', b: '이미 많이 오른 꼭대기에서 거래량만 터지고 파란 음봉/윗꼬리가 뜨면 "누군가 다 팔고 나간다"는 신호!' }
+    ]
+  },
+  {
+    title: '5단계 · RSI와 볼린저밴드 (과열 vs 공포)',
+    studyId: 'overheat', pinIdx: 47, pinText: 'RSI 과열 + 윗꼬리 경고!',
+    nike: '남들 다 "무조건 오른다!"며 흥분할 때 조심하게 해 주는 브레이크가 바로 RSI와 볼린저밴드입니다.',
+    points: [
+      { h: 'RSI 70 이상 (과매수)', b: '너무 급하게 올라서 단기 숨고르기가 올 자리! 추격 매수하면 물리기 쉽습니다.' },
+      { h: 'RSI 30 이하 (과매도)', b: '공포에 너무 많이 빠져서 기술적 반등이 나올 만한 자리. 분할 매수 관심 구간이에요.' },
+      { h: '볼린저밴드', b: '주가는 95% 확률로 이 밴드 안에서 움직입니다. 상단선 밖으로 너무 튀어나가면 다시 안으로 돌아오려는 성질이 있어요.' }
+    ]
+  }
+];
+
+// ==================== 4. 지표 계산 ====================
+function calcSMA(data, period) {
+  return data.map((_, i) => {
+    if (i < period - 1) return null;
+    let sum = 0;
+    for (let j = i - period + 1; j <= i; j++) sum += data[j].close;
+    return sum / period;
+  });
+}
+
+function calcBB(data, period = 20, mult = 2) {
+  const sma = calcSMA(data, period);
+  return data.map((_, i) => {
+    if (sma[i] === null) return null;
+    let variance = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      variance += Math.pow(data[j].close - sma[i], 2);
+    }
+    const std = Math.sqrt(variance / period);
+    return { mid: sma[i], up: sma[i] + mult * std, dn: sma[i] - mult * std };
+  });
+}
+
+function calcRSI(data, period = 14) {
+  const rsi = new Array(data.length).fill(null);
+  if (data.length <= period) return rsi;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const diff = data[i].close - data[i - 1].close;
+    if (diff >= 0) gain += diff; else loss -= diff;
+  }
+  let avgGain = gain / period, avgLoss = loss / period;
+  rsi[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  for (let i = period + 1; i < data.length; i++) {
+    const diff = data[i].close - data[i - 1].close;
+    avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+    rsi[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  }
+  return rsi;
+}
+
+// ==================== 5. 데이터 로드 ====================
+function currentKey() {
+  return state.mode === 'study' ? `study:${state.studyId}` : `live:${state.liveSymbol}:${state.liveTf}`;
+}
+
+async function loadData() {
+  if (state.liveTimer) { clearInterval(state.liveTimer); state.liveTimer = null; }
+  if (state.mode === 'study') {
+    state.candles = makePatternData(state.studyId);
+    const item = STUDY_ITEMS.find(x => x.id === state.studyId);
+    document.getElementById('tName').textContent = item.name;
+    const pill = document.getElementById('tStatus');
+    pill.textContent = '공부용 패턴 데이터';
+    pill.className = 'status-pill';
+    updateHeaderPrice();
+    drawChart();
+  } else {
+    await fetchUpbit();
+    state.liveTimer = setInterval(fetchUpbit, 5000);
+  }
+}
+
+async function fetchUpbit() {
+  const sym = state.liveSymbol;
+  const tf = state.liveTf;
+  const item = LIVE_ITEMS.find(x => x.id === sym);
+  document.getElementById('tName').textContent = `${item.name} · ${TF_ITEMS.find(t=>t.id===tf).name}`;
+  const pill = document.getElementById('tStatus');
+  try {
+    const url = `https://api.upbit.com/v1/candles/${tf}?market=${sym}&count=75`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const raw = await res.json();
+    state.candles = raw.reverse().map(c => {
+      const dt = new Date(c.candle_date_time_kst);
+      const label = tf === 'days'
+        ? `${dt.getMonth()+1}/${dt.getDate()}`
+        : `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+      return {
+        label,
+        open: c.opening_price,
+        high: c.high_price,
+        low: c.low_price,
+        close: c.trade_price,
+        vol: c.candle_acc_trade_volume
+      };
+    });
+    pill.textContent = '● 업비트 실시간';
+    pill.className = 'status-pill live';
+    state.pinIdx = null;
+    updateHeaderPrice();
+    drawChart();
+  } catch (e) {
+    pill.textContent = '실시간 연결 실패';
+    pill.className = 'status-pill';
+  }
+}
+
+function fmtNum(v) {
+  if (v >= 1000) return Math.round(v).toLocaleString('ko-KR');
+  return v.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+}
+
+function updateHeaderPrice() {
+  const arr = state.candles;
+  if (!arr.length) return;
+  const last = arr[arr.length - 1];
+  const prev = arr.length > 1 ? arr[arr.length - 2] : last;
+  const diff = last.close - prev.close;
+  const pct = prev.close ? (diff / prev.close * 100) : 0;
+  const elP = document.getElementById('tPrice');
+  const elC = document.getElementById('tChg');
+  elP.textContent = `${fmtNum(last.close)}원`;
+  elP.className = `ticker-price ${diff >= 0 ? 'up' : 'down'}`;
+  elC.textContent = `${diff >= 0 ? '▲' : '▼'} ${fmtNum(Math.abs(diff))} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+  elC.className = `ticker-chg ${diff >= 0 ? 'up' : 'down'}`;
+
+  const lines = state.userLines[currentKey()] || [];
+  document.getElementById('lineCountText').textContent = `저장된 내 선: ${lines.length}개`;
+}
+
+// ==================== 6. 차트 그리기 (High-DPI Canvas) ====================
+let chartGeom = null;
+
+function drawChart() {
+  const canvas = document.getElementById('chartCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const data = state.candles;
+  if (!data.length) return;
+
+  const padL = 10, padR = 66, padT = 18, padB = 22;
+  const plotW = W - padL - padR;
+
+  const showVol = state.ind.vol;
+  const showRSI = state.ind.rsi;
+  const totalH = H - padT - padB;
+  const volRatio = showVol ? 0.16 : 0;
+  const rsiRatio = showRSI ? 0.18 : 0;
+  const mainH = totalH * (1 - volRatio - rsiRatio) - ((showVol || showRSI) ? 10 : 0);
+  const volTop = padT + mainH + 8;
+  const volH = showVol ? totalH * volRatio - 6 : 0;
+  const rsiTop = volTop + (showVol ? volH + 8 : 0);
+  const rsiH = showRSI ? totalH * rsiRatio - 4 : 0;
+
+  // 가격 범위
+  const bb = state.ind.bb ? calcBB(data) : null;
+  let minP = Infinity, maxP = -Infinity, maxV = 0;
+  data.forEach((c, i) => {
+    minP = Math.min(minP, c.low);
+    maxP = Math.max(maxP, c.high);
+    maxV = Math.max(maxV, c.vol);
+    if (bb && bb[i]) { minP = Math.min(minP, bb[i].dn); maxP = Math.max(maxP, bb[i].up); }
+  });
+  const pPad = (maxP - minP) * 0.08 || 1;
+  minP -= pPad; maxP += pPad;
+  const yOf = p => padT + ((maxP - p) / (maxP - minP)) * mainH;
+  const pOf = y => maxP - ((y - padT) / mainH) * (maxP - minP);
+
+  const step = plotW / data.length;
+  const barW = Math.max(2, Math.min(10, step * 0.65));
+  const xOf = i => padL + i * step + step / 2;
+
+  chartGeom = { padL, padT, plotW, mainH, step, yOf, pOf, xOf, W, H };
+
+  // 격자 + 가격축
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'left';
+  for (let k = 0; k <= 4; k++) {
+    const p = minP + (maxP - minP) * (k / 4);
+    const y = yOf(p);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    ctx.fillText(fmtNum(p), padL + plotW + 5, y + 4);
+  }
+
+  // 볼린저밴드
+  if (bb) {
+    ctx.strokeStyle = 'rgba(167, 139, 250, 0.5)';
+    ctx.lineWidth = 1;
+    ['up', 'dn'].forEach(key => {
+      ctx.beginPath();
+      let started = false;
+      bb.forEach((b, i) => {
+        if (!b) return;
+        const x = xOf(i), y = yOf(b[key]);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+  }
+
+  // 사용자 지지/저항 수평선
+  const lines = state.userLines[currentKey()] || [];
+  lines.forEach(p => {
+    if (p < minP || p > maxP) return;
+    const y = yOf(p);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillText(fmtNum(p), padL + plotW + 5, y + 4);
+    ctx.restore();
+  });
+
+  // 캔들
+  data.forEach((c, i) => {
+    const x = xOf(i);
+    const isUp = c.close >= c.open;
+    const color = isUp ? '#ef4444' : '#3b82f6';
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.2;
+
+    // 꼬리
+    ctx.beginPath();
+    ctx.moveTo(x, yOf(c.high));
+    ctx.lineTo(x, yOf(c.low));
+    ctx.stroke();
+
+    // 몸통
+    const yO = yOf(c.open), yC = yOf(c.close);
+    const top = Math.min(yO, yC);
+    const h = Math.max(2, Math.abs(yO - yC));
+    ctx.fillRect(x - barW / 2, top, barW, h);
+  });
+
+  // 이동평균선 (5, 20, 60)
+  if (state.ind.ma) {
+    const mas = [
+      { p: 5, color: '#f43f5e' },
+      { p: 20, color: '#f59e0b' },
+      { p: 60, color: '#10b981' }
+    ];
+    mas.forEach(m => {
+      const vals = calcSMA(data, m.p);
+      ctx.strokeStyle = m.color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      let started = false;
+      vals.forEach((v, i) => {
+        if (v === null) return;
+        const x = xOf(i), y = yOf(v);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    // 범례
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#f43f5e'; ctx.fillText('MA5', padL + 4, padT + 12);
+    ctx.fillStyle = '#f59e0b'; ctx.fillText('MA20', padL + 38, padT + 12);
+    ctx.fillStyle = '#10b981'; ctx.fillText('MA60', padL + 78, padT + 12);
+  }
+
+  // 거래량
+  if (showVol) {
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('거래량', padL + plotW + 5, volTop + 10);
+    data.forEach((c, i) => {
+      const x = xOf(i);
+      const h = maxV ? (c.vol / maxV) * volH : 0;
+      ctx.fillStyle = c.close >= c.open ? 'rgba(239,68,68,0.65)' : 'rgba(59,130,246,0.65)';
+      ctx.fillRect(x - barW / 2, volTop + volH - h, barW, h);
+    });
+  }
+
+  // RSI
+  const rsiArr = showRSI ? calcRSI(data) : null;
+  if (showRSI) {
+    const yRsi = v => rsiTop + ((100 - v) / 100) * rsiH;
+    ctx.strokeStyle = 'rgba(239,68,68,0.35)';
+    ctx.beginPath(); ctx.moveTo(padL, yRsi(70)); ctx.lineTo(padL + plotW, yRsi(70)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(59,130,246,0.35)';
+    ctx.beginPath(); ctx.moveTo(padL, yRsi(30)); ctx.lineTo(padL + plotW, yRsi(30)); ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('RSI 70', padL + plotW + 5, yRsi(70) + 4);
+    ctx.fillText('RSI 30', padL + plotW + 5, yRsi(30) + 4);
+
+    ctx.strokeStyle = '#a78bfa';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let started = false;
+    rsiArr.forEach((v, i) => {
+      if (v === null) return;
+      const x = xOf(i), y = yRsi(v);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  // X축 날짜 라벨
+  ctx.fillStyle = '#64748b';
+  ctx.textAlign = 'center';
+  const stepLbl = Math.max(1, Math.floor(data.length / 6));
+  for (let i = 0; i < data.length; i += stepLbl) {
+    ctx.fillText(data[i].label, xOf(i), H - 6);
+  }
+
+  // 레슨 핀 (니케 하이라이트)
+  if (state.mode === 'study' && state.pinIdx !== null && data[state.pinIdx]) {
+    const px = xOf(state.pinIdx);
+    const py = yOf(data[state.pinIdx].high) - 10;
+    ctx.save();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.arc(px, Math.max(padT + 18, py), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.font = 'bold 11px sans-serif';
+    const tw = ctx.measureText(state.pinText).width + 14;
+    const bx = Math.min(Math.max(padL + 4, px - tw / 2), padL + plotW - tw - 4);
+    const by = Math.max(padT + 2, py - 26);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.95)';
+    ctx.fillRect(bx, by, tw, 20);
+    ctx.fillStyle = '#0b0f17';
+    ctx.textAlign = 'left';
+    ctx.fillText(state.pinText, bx + 7, by + 14);
+    ctx.restore();
+  }
+
+  // 십자선 (Hover)
+  if (state.hoverIdx >= 0 && data[state.hoverIdx]) {
+    const hi = state.hoverIdx;
+    const c = data[hi];
+    const hx = xOf(hi), hy = yOf(c.close);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, hy); ctx.lineTo(padL + plotW, hy); ctx.stroke();
+    ctx.restore();
+
+    const rTxt = rsiArr && rsiArr[hi] !== null ? ` · RSI ${rsiArr[hi].toFixed(1)}` : '';
+    document.getElementById('ohlcReadout').innerHTML =
+      `<span><b>${c.label}</b></span> <span>시 ${fmtNum(c.open)}</span> <span>고 ${fmtNum(c.high)}</span> <span>저 ${fmtNum(c.low)}</span> <span class="${c.close>=c.open?'up':'down'}">종 ${fmtNum(c.close)}</span> <span>거래량 ${fmtNum(c.vol)}${rTxt}</span>`;
+  }
+}
+
+// ==================== 7. 인터랙션 ====================
+const canvasEl = document.getElementById('chartCanvas');
+function getCanvasPos(e) {
+  const rect = canvasEl.getBoundingClientRect();
+  const pt = e.touches ? e.touches[0] : e;
+  return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+}
+
+function handlePointerMove(e) {
+  if (!chartGeom || !state.candles.length) return;
+  const { x } = getCanvasPos(e);
+  const idx = Math.floor((x - chartGeom.padL) / chartGeom.step);
+  if (idx >= 0 && idx < state.candles.length && idx !== state.hoverIdx) {
+    state.hoverIdx = idx;
+    drawChart();
+  }
+}
+
+canvasEl.addEventListener('mousemove', handlePointerMove);
+canvasEl.addEventListener('touchmove', handlePointerMove, { passive: true });
+canvasEl.addEventListener('mouseleave', () => { state.hoverIdx = -1; drawChart(); });
+
+canvasEl.addEventListener('click', (e) => {
+  if (!state.drawMode || !chartGeom) return;
+  const { y } = getCanvasPos(e);
+  if (y < chartGeom.padT || y > chartGeom.padT + chartGeom.mainH) return;
+  const price = Math.round(chartGeom.pOf(y));
+  const key = currentKey();
+  if (!state.userLines[key]) state.userLines[key] = [];
+  state.userLines[key].push(price);
+  localStorage.setItem('mars_chart_lines', JSON.stringify(state.userLines));
+  updateHeaderPrice();
+  drawChart();
+});
+
+window.addEventListener('resize', drawChart);
+
+// ==================== 8. UI 컨트롤 ====================
+function renderSymbolChips() {
+  const box = document.getElementById('symbolChips');
+  const tfBox = document.getElementById('tfChips');
+  if (state.mode === 'study') {
+    tfBox.style.display = 'none';
+    box.innerHTML = STUDY_ITEMS.map(item =>
+      `<button class="chip ${state.studyId===item.id?'active':''}" onclick="selectStudy('${item.id}')">${item.name}</button>`
+    ).join('');
+  } else {
+    tfBox.style.display = 'flex';
+    box.innerHTML = LIVE_ITEMS.map(item =>
+      `<button class="chip ${state.liveSymbol===item.id?'active':''}" onclick="selectLive('${item.id}')">${item.name}</button>`
+    ).join('');
+    tfBox.innerHTML = TF_ITEMS.map(t =>
+      `<button class="chip small ${state.liveTf===t.id?'active':''}" onclick="selectTf('${t.id}')">${t.name}</button>`
+    ).join('');
+  }
+}
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('tabStudy').className = 'mode-tab ' + (m === 'study' ? 'active' : '');
+  document.getElementById('tabLive').className = 'mode-tab ' + (m === 'live' ? 'active' : '');
+  renderSymbolChips();
+  loadData();
+}
+
+function selectStudy(id) {
+  state.studyId = id;
+  state.pinIdx = null;
+  renderSymbolChips();
+  loadData();
+}
+
+function selectLive(id) {
+  state.liveSymbol = id;
+  renderSymbolChips();
+  loadData();
+}
+
+function selectTf(tf) {
+  state.liveTf = tf;
+  renderSymbolChips();
+  loadData();
+}
+
+function toggleInd(k) {
+  state.ind[k] = !state.ind[k];
+  const map = { ma: 'btnMA', bb: 'btnBB', vol: 'btnVOL', rsi: 'btnRSI' };
+  document.getElementById(map[k]).classList.toggle('active', state.ind[k]);
+  drawChart();
+}
+
+function toggleDraw() {
+  state.drawMode = !state.drawMode;
+  document.getElementById('btnDraw').classList.toggle('tool-on', state.drawMode);
+}
+
+function clearLines() {
+  state.userLines[currentKey()] = [];
+  localStorage.setItem('mars_chart_lines', JSON.stringify(state.userLines));
+  updateHeaderPrice();
+  drawChart();
+}
+
+// ==================== 9. 레슨 렌더링 ====================
+function renderLessons() {
+  document.getElementById('progressPill').textContent = `학습 완료 ${state.doneLessons.length} / ${LESSONS.length}`;
+  document.getElementById('lessonTabs').innerHTML = LESSONS.map((l, idx) => {
+    const done = state.doneLessons.includes(idx);
+    const active = state.activeLesson === idx;
+    return `<button class="lesson-btn ${active?'active':''} ${done?'done':''}" onclick="selectLesson(${idx})">${done?'✅':'📘'} ${idx+1}단계</button>`;
+  }).join('');
+
+  const cur = LESSONS[state.activeLesson];
+  const isDone = state.doneLessons.includes(state.activeLesson);
+  document.getElementById('lessonCard').innerHTML = `
+    <h3>${cur.title}</h3>
+    <div class="lesson-nike"><b>🦉 니케:</b> ${cur.nike}</div>
+    <div class="lesson-grid">
+      ${cur.points.map(p => `<div class="lesson-box"><b>${p.h}</b>${p.b}</div>`).join('')}
+    </div>
+    <div class="lesson-actions">
+      <button class="btn-ghost" onclick="applyLessonChart(${state.activeLesson})">👆 이 차트 포인트 다시 보기</button>
+      <button class="btn-primary" onclick="toggleDone(${state.activeLesson})">${isDone ? '완료됨 (취소)' : '✅ 이 단계 이해했어요!'}</button>
+    </div>
+  `;
+}
+
+function selectLesson(idx) {
+  state.activeLesson = idx;
+  applyLessonChart(idx);
+  renderLessons();
+}
+
+function applyLessonChart(idx) {
+  const cur = LESSONS[idx];
+  state.mode = 'study';
+  state.studyId = cur.studyId;
+  state.pinIdx = cur.pinIdx;
+  state.pinText = cur.pinText;
+  document.getElementById('tabStudy').className = 'mode-tab active';
+  document.getElementById('tabLive').className = 'mode-tab';
+  renderSymbolChips();
+  loadData();
+}
+
+function toggleDone(idx) {
+  const pos = state.doneLessons.indexOf(idx);
+  if (pos >= 0) state.doneLessons.splice(pos, 1);
+  else state.doneLessons.push(idx);
+  localStorage.setItem('mars_chart_done', JSON.stringify(state.doneLessons));
+  renderLessons();
+}
+
+// 초기 실행
+renderSymbolChips();
+renderLessons();
+applyLessonChart(0);
+</script>
+</body>
+</html>
