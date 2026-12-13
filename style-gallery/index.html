@@ -727,14 +727,17 @@
   }
 
   document.addEventListener('click', function(e){
+    var de = document.documentElement;
+    de.setAttribute('data-clicks', String((parseInt(de.getAttribute('data-clicks') || '0', 10) || 0) + 1));
     var t = e.target;
     var btn = t && t.closest ? t.closest('.shot') : null;
     if (!btn) return;
+    de.setAttribute('data-hit', '1');
     var card = btn.closest('.card');
     if (!card) return;
     var i = visible.indexOf(card);
     openAt(i < 0 ? 0 : i);
-  });
+  }, true);
 
   lbClose.addEventListener('click', close);
   document.getElementById('lbPrev').addEventListener('click', function(e){ e.stopPropagation(); openAt(current - 1); });
