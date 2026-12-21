@@ -6,7 +6,7 @@
 - 디자인 기준서: [`DESIGN.md`](./DESIGN.md) — Claude(따뜻한 크림·테라코타) × Notion(흰 카드·헤어라인·단단한 타이포). 화면을 고칠 때는 이 문서의 토큰만 씁니다.
 - 안드로이드 크롬: 주소를 연 뒤 오른쪽 위 ⋮ → **홈 화면에 추가**(또는 설치) → 앱처럼 실행
 - 모든 대화·작업·메모·**지침**은 **각 기기 브라우저의 localStorage**에만 저장됩니다. 서버로 전송되지 않습니다.
-- AI 응답을 쓰려면 앱 → 설정(⚙️)에서 본인의 Google AI Studio 키(또는 OpenAI 키)를 넣습니다. 키는 그 기기 브라우저에만 저장되며 이 저장소에는 들어 있지 않습니다.
+- AI 응답을 쓰려면 앱 → 설정(⚙️)에서 본인의 Google AI Studio 키(또는 OpenAI · Groq · OpenRouter 무료 키)를 넣습니다. 키는 그 기기 브라우저에만 저장되며 이 저장소에는 들어 있지 않습니다.
 
 ## 🚀 자비스 HUD (`/jarvis-hud/`)
 
@@ -23,10 +23,25 @@
 - 글 생성은 **내장 한국어 엔진(무료·키 불필요)** 이 기본, OpenAI 키를 넣으면 실제 API 생성. Threads 자동 발행은 하지 않습니다(스레드 앱 열기·공유로 수동 발행, 서버 연동 방법은 앱 안 `🔌 API 연동 안내`).
 - 상태는 기기 localStorage에만 저장(`threads-studio-v1`)되고 JSON 백업/복원이 됩니다. 상세는 `threads-studio/README.md`.
 
+## 📚 통합 지침서 v2 자동 탑재 (v8 · 2026-12-21)
+
+- 앱을 열면 `./knowledge_base.json`을 자동으로 불러와 지침 목록에 **「📚 통합 지침서 v2.0 (자동 탑재)」**로 넣습니다. 수동으로 `.md`를 올리지 않아도 바로 적용됩니다(기존 `.md`·`.txt` 수동 불러오기·직접 쓰기·편집·내보내기는 그대로 유지).
+- 구조: `{ title, version, updated_at, source, public_safe, sessions: [{ id, date, kind, title, score?, text }] }` — `sessions`에 항목을 추가하고 `version`·`updated_at`만 올리면 다음 실행부터 자동 반영됩니다(설정 화면에 **버전 · 수정일 · 지식 건수 · 글자 수** 표시).
+- 탑재 내용 4건: ① 11-27 핵심 업무 지침(수우전산·잉크원) ② 니케 핵심 업무·보고 지침(3단계 보고, 큐 6단계, 서치 5단계, 초3 교육자료 6단계, 부연설명·비용 공개, 로컬 4인방 노드 원칙) ③ 로컬 4인방 교육 1회차 일반 지식 ④ 2회차 일반 지식. **민감정보(키·계좌·사업자번호·개인/가족 정보·거래처 민감정보) 0건**만 담았습니다.
+- `sw.js`(캐시 `mars-secretary-v8`)는 `knowledge_base.json`을 **네트워크 우선(`cache: 'no-store'`)**으로 받아, 매일 새벽 02:00 교육 루틴이 요약을 추가·푸시하면 다음 실행에 자동으로 최신 버전을 읽습니다. 오프라인·`file://`에서는 이전에 저장된 자동 탑재 지침을 그대로 씁니다.
+
+## 🆓 무료 AI — Groq · OpenRouter `:free` (v8 · 2026-12-21)
+
+- 설정(⚙️) → **「🆓 무료 AI (Groq · OpenRouter :free)」**에서 각 서비스 키를 넣고 **🔌 연결 테스트**를 눌러 확인합니다. 키는 **그 기기 브라우저(localStorage)에만** 저장되고 저장소·백업 파일에는 남지 않습니다. 예상 비용은 **0원 (무료 티어)** — 카드 등록이 필요 없습니다.
+- **Groq**(`https://api.groq.com/openai/v1/chat/completions`, 키 발급 `console.groq.com/keys`): 기본 `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`. (2026-12-21 확인: 무료 티어는 위 3개, `llama-3.3-70b-versatile`은 2026-08-16 무료 티어 종료로 엔터프라이즈 전용 — 목록에는 남기되 기본에서 제외. 무료 한도 2026-12-15 고지: 모델당 분당 10회·하루 100회·하루 200K 토큰.)
+- **OpenRouter**(`https://openrouter.ai/api/v1/chat/completions`, 키 발급 `openrouter.ai/keys`): 입력·출력 단가가 모두 $0인 `:free` 모델만 — 기본 `google/gemma-4-31b-it:free`, `z-ai/glm-5.3:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, `nvidia/nemotron-3.5-lightning:free`, `prime-intellect/intellect-4:free`, `openrouter/free`.
+- 지목: **`@무료`**(설정한 우선 순위: 자동=키가 있는 곳, 둘 다면 Groq 우선) · **`@그록`** · **`@오픈라우터`**. 회의실 입력줄의 **「응답 AI」 선택기**(자동 / Gemini / 지피티 / Groq 무료 / OpenRouter 무료)로 멘션 없는 기본 응답도 고릅니다.
+- 무료 AI도 통합 지침서를 system으로 넣어 답하고, 사용 토큰은 기록하되 단가 0이라 비용은 0원으로 집계됩니다. 키가 없으면 발급 링크와 함께 안내만 하고 설정을 열어 주며, **기존 Gemini·지피티 동작에는 영향이 없습니다**(`@all`은 기존 5명 그대로).
+
 ## 지침(공통 규칙) 기능
 
 - 설정(⚙️) 맨 위 **「📜 비서실 공통 지침」**에서 지침을 직접 입력하거나 `.md`·`.txt` 파일로 불러옵니다.
-- 지침은 기기별 localStorage에만 있고 **공개 저장소에는 올라가지 않습니다**(내장 기본 업무 규칙 프리셋만 코드에 들어 있음).
+- 지침은 기기별 localStorage에만 있고 **공개 저장소에는 올라가지 않습니다**(내장 기본 업무 규칙 프리셋과 `knowledge_base.json`만 공개 저장소에 있음 · 민감정보 없음).
 - 활성화된 지침만, 총 24,000자까지 systemInstruction에 들어갑니다. 설정 화면에 글자·토큰·호출당 추가 비용이 표시됩니다.
 - JSON 백업/복원에 지침이 함께 담깁니다.
 
@@ -36,7 +51,8 @@
 |---|---|
 | `index.html` | 앱 전체(HTML·CSS·JS 단일 파일) |
 | `manifest.webmanifest` | 홈 화면 아이콘·앱 이름·standalone 설정 |
-| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v7` |
+| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v8` |
+| `knowledge_base.json` | 📚 통합 지침서 v2 (자동 탑재 · `{version, updated_at, sessions}` · 민감정보 0건) |
 | `assets/office-map.jpg` | 🗺️ 클레이 3D 오피스 맵 일러스트(1,200×960 · 약 180KB) |
 | `icon-192.png` · `icon-512.png` · `icon-maskable-512.png` · `apple-touch-icon.png` | 왕관 아이콘 |
 

@@ -569,6 +569,16 @@ input,textarea,select{font-family:inherit;color:inherit}
 .gpt-row .nm{min-width:0;font-weight:800;color:#2B2A27;line-height:1.35}
 .gpt-row .nm i{display:block;font-style:normal;font-weight:600;color:#8E8B82;font-size:9.5px}
 .gpt-row b{flex:0 0 auto;color:#3F8F63;font-weight:800;white-space:nowrap}
+/* ── v8: 통합 지침서 v2 · 무료 AI ── */
+.tag.free{background:#EAF4E6;color:#3F7A47}
+.kb-box{background:#F3F7EE;border:1px solid #DCE8D4;border-radius:11px;padding:9px 11px;margin-bottom:8px}
+.kb-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.kb-top b{font-size:12px;font-weight:800;color:#33502F}
+.kb-badge{font-size:9.5px;font-weight:800;color:#2F7D57;background:#E4F1E8;border:1px solid #C8E0CF;border-radius:99px;padding:2px 7px;white-space:nowrap}
+.kb-meta{font-size:10.5px;font-weight:700;color:#5B6B52;margin-top:4px;line-height:1.5}
+.free-badge{display:inline-block;font-size:9.5px;font-weight:800;color:#2F7D57;background:#E4F1E8;border:1px solid #C8E0CF;border-radius:99px;padding:2px 7px;margin-left:4px;white-space:nowrap}
+.free-link{color:#A9583E;font-weight:800;text-decoration:underline}
+.free-sec code{font-size:9.5px;background:#FAF7F0;border:1px solid #EDE6DA;border-radius:5px;padding:1px 4px;word-break:break-all}
 .field .hint{font-size:10px;margin-top:4px;line-height:1.5}
 .row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .seg{display:flex;border:1px solid var(--line-2);border-radius:11px;overflow:hidden;background:#fff}
@@ -921,6 +931,10 @@ body{
           <span class="lbl">발신</span>
           <div class="chips" id="senderChips"></div>
         </div>
+        <div class="chip-row model-row" id="respModelRow">
+          <span class="lbl">응답 AI</span>
+          <div class="chips" id="respModelChips"></div>
+        </div>
         <div class="chip-row mentions" id="mentionChips"></div>
         <div class="chip-row gen-row hide" id="genRow">
           <span class="lbl">그림</span>
@@ -1074,6 +1088,8 @@ body{
   const LS_STATE = 'mars_secretary_mobile_state_v1';
   const LS_API = 'mars_secretary_mobile_gemini_v1';
   const LS_OPENAI = 'mars_secretary_mobile_openai_v1';
+  const LS_GROQ = 'mars_secretary_mobile_groq_v1';
+  const LS_OPENROUTER = 'mars_secretary_mobile_openrouter_v1';
   const LS_PROBE = 'mars_secretary_mobile_probe';
   const memStore = Object.create(null);
   let storeOK = true;
@@ -1183,7 +1199,7 @@ body{
           { id: uid('m'), type: 'assistant', senderId: 'nike', text: '대회의실입니다, 대장님. 큰 결정이나 여러 비서가 같이 봐야 할 안건은 여기서 다루겠습니다. 🪽', at: t }
         ],
         cmd: [
-          { id: uid('m'), type: 'assistant', senderId: 'nike', text: '네, 대장님! 마르스 비서실 문 열었습니다.\n지시는 @니케·@홍보니·@셈순이·@공돌이·@지피티, 또는 @all로 내려주세요. 지목된 비서가 먼저 "실행하겠습니다" 보고를 올리고 작업실에 카드를 만듭니다. 🪽', at: t },
+          { id: uid('m'), type: 'assistant', senderId: 'nike', text: '네, 대장님! 마르스 비서실 문 열었습니다.\n지시는 @니케·@홍보니·@셈순이·@공돌이·@지피티·@무료, 또는 @all로 내려주세요. 지목된 비서가 먼저 "실행하겠습니다" 보고를 올리고 작업실에 카드를 만듭니다. 🪽', at: t },
           { id: uid('m'), type: 'assistant', senderId: 'hongbo', text: '준비됐습니다, 대장님! 블로그·쇼츠·스레드 3채널은 제가 맡습니다. 오늘 올릴 소재만 던져주시면 초안부터 뽑겠습니다. 📢', at: t },
           { id: uid('m'), type: 'assistant', senderId: 'semsoon', text: '세금계산서·미수금·거래처 대조는 제 몫입니다. 금액이 걸린 건은 제가 임의로 손대지 않고 확인 받고 움직이겠습니다, 대장님. 🧾', at: t },
           { id: uid('m'), type: 'assistant', senderId: 'gongdol', text: 'AS·PC·개발 접수 대기 중입니다, 대장님. 기종과 증상만 주시면 부품 단가·출장 일정까지 붙여 올리겠습니다. 🛠️', at: t },
@@ -1204,7 +1220,11 @@ body{
         imageModel: 'gemini-nano-banana-2.1',   // 🎨 이미지 생성 기본 모델
         imageSize: '1K',
         imageAspect: '1:1',
-        openaiModel: 'gpt-6-luna'               // 🧠 지피티(OpenAI) 기본 모델
+        openaiModel: 'gpt-6-luna',              // 🧠 지피티(OpenAI) 기본 모델
+        responseModel: 'auto',                  // 응답 AI 선택기: auto | gemini | gpt | groq | openrouter
+        groqModel: 'openai/gpt-oss-120b',       // 🆓 Groq 무료 모델
+        openrouterModel: 'google/gemma-4-31b-it:free', // 🆓 OpenRouter :free 모델
+        freeProvider: 'auto'                    // @무료 지목 시 우선 순위: auto | groq | openrouter
       },
       ui: { senderId: 'owner', tab: 'chat', taskFilter: 'all', mapOpen: true },
       meta: { createdAt: t, updatedAt: t, welcomed: false }
@@ -1215,8 +1235,12 @@ body{
   let state = null;
   const ai = {
     apiKey: '', enabled: false, masked: '',                 // Google Gemini
-    openaiKey: '', openaiEnabled: false, openaiMasked: ''    // OpenAI (지피티)
+    openaiKey: '', openaiEnabled: false, openaiMasked: '',   // OpenAI (지피티)
+    groqKey: '', groqEnabled: false, groqMasked: '',         // 🆓 Groq (무료)
+    openrouterKey: '', openrouterEnabled: false, openrouterMasked: '' // 🆓 OpenRouter (:free)
   };
+  /* 📚 통합 지침서 v2 자동 탑재 상태 (knowledge_base.json) */
+  let kbInfo = { loaded: false, version: '', updated_at: '', count: 0, chars: 0, title: '' };
   let busy = false;
   let saveTimer = null;
   const draft = {};
@@ -1236,6 +1260,10 @@ body{
     if (!Object.prototype.hasOwnProperty.call(OPENAI_MODELS, out.settings.openaiModel)) {
       out.settings.openaiModel = OPENAI_DEFAULT_MODEL;
     }
+    if (!['auto', 'gemini', 'gpt', 'groq', 'openrouter'].includes(out.settings.responseModel)) out.settings.responseModel = 'auto';
+    if (!['auto', 'groq', 'openrouter'].includes(out.settings.freeProvider)) out.settings.freeProvider = 'auto';
+    if (!Object.prototype.hasOwnProperty.call(GROQ_MODELS, out.settings.groqModel)) out.settings.groqModel = GROQ_DEFAULT_MODEL;
+    if (!Object.prototype.hasOwnProperty.call(OPENROUTER_MODELS, out.settings.openrouterModel)) out.settings.openrouterModel = OPENROUTER_DEFAULT_MODEL;
     if (!Object.prototype.hasOwnProperty.call(IMAGE_MODELS, out.settings.imageModel)) {
       out.settings.imageModel = 'gemini-nano-banana-2.1';
     }
@@ -1344,6 +1372,94 @@ body{
     return { text: parts.join('\n\n'), count: names.length, chars: used, names, truncated };
   }
 
+  /* ───────── 📚 통합 지침서 v2 자동 탑재 (knowledge_base.json) ─────────
+     · 앱을 열면 fetch('./knowledge_base.json')으로 기본 지침을 자동으로 읽어
+       지침 목록에 「통합 지침서 v2 (자동 탑재)」로 넣는다.
+     · 새벽 02:00 교육 요약이 sessions에 추가되면 다음 실행부터 자동 반영된다. */
+  const KB_URL = './knowledge_base.json';
+  const KB_GUIDE_ID = 'g-kb-v2';
+  function kbCompileText(kb) {
+    const sessions = Array.isArray(kb && kb.sessions) ? kb.sessions : [];
+    const parts = [];
+    parts.push('# ' + String(kb.title || '마르스 비서실 통합 지침서') + ' (' + String(kb.version || '') + ' · ' + String(kb.updated_at || '') + ' 갱신)');
+    parts.push('> 이 문서는 마르스 비서실에 내장된 기본 지침서입니다. 민감정보(키·계좌·사업자번호·개인정보)는 담지 않습니다.');
+    sessions.forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      const body = cleanGuideText(s.text != null ? s.text : (s.summary || ''));
+      if (!body) return;
+      const head = '## [' + String(s.date || '') + '] ' + String(s.title || s.id || '지식') + (s.score ? ' — ' + String(s.score) : '');
+      parts.push(head + '\n' + body);
+    });
+    return parts.join('\n\n');
+  }
+  function applyKB(kb) {
+    if (!kb || typeof kb !== 'object') return;
+    const text = kbCompileText(kb);
+    if (!text) return;
+    const sessions = Array.isArray(kb.sessions) ? kb.sessions : [];
+    kbInfo = {
+      loaded: true, version: String(kb.version || ''), updated_at: String(kb.updated_at || ''),
+      count: sessions.length, chars: text.length, title: String(kb.title || '')
+    };
+    const verLabel = '📚 통합 지침서 ' + (kb.version || 'v2') + ' (자동 탑재)';
+    const list = state.guidelines || (state.guidelines = []);
+    const g = list.find((x) => x.id === KB_GUIDE_ID);
+    if (!g) {
+      list.push({
+        id: KB_GUIDE_ID, name: verLabel, text: text.slice(0, GUIDE_MAX_DOC), enabled: true, preset: false,
+        source: '내장 v2', createdAt: nowISO(), updatedAt: kb.updated_at || nowISO(), kbVersion: String(kb.version || '')
+      });
+    } else if (!g.kbEdited && (g.kbVersion !== String(kb.version || '') || g.text !== text.slice(0, GUIDE_MAX_DOC))) {
+      g.name = verLabel;
+      g.text = text.slice(0, GUIDE_MAX_DOC);
+      g.kbVersion = String(kb.version || '');
+      g.source = '내장 v2';
+      g.updatedAt = kb.updated_at || nowISO();
+    }
+    state.meta = state.meta || {};
+    state.meta.kbVersion = String(kb.version || '');
+    state.meta.kbUpdatedAt = String(kb.updated_at || '');
+    state.meta.kbCount = sessions.length;
+    save();
+    refreshGuideUI();
+  }
+  async function loadKnowledgeBase() {
+    try {
+      const res = await fetch(KB_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const kb = await res.json();
+      applyKB(kb);
+      return true;
+    } catch (e) {
+      /* 오프라인·file:// 로 열면 fetch가 실패할 수 있다 — 이전에 저장된 자동 탑재 지침은 그대로 쓴다 */
+      const g = (state.guidelines || []).find((x) => x.id === KB_GUIDE_ID);
+      if (g) {
+        kbInfo = {
+          loaded: false, version: g.kbVersion || (state.meta && state.meta.kbVersion) || '',
+          updated_at: (state.meta && state.meta.kbUpdatedAt) || '',
+          count: (state.meta && state.meta.kbCount) || 0, chars: String(g.text || '').length, title: (g.name || '').replace(/^📚\s*/, '')
+        };
+        refreshGuideUI();
+      }
+      return false;
+    }
+  }
+  function kbInfoHTML() {
+    const g = (state.guidelines || []).find((x) => x.id === KB_GUIDE_ID);
+    const ver = kbInfo.version || (state.meta && state.meta.kbVersion) || (g && g.kbVersion) || '';
+    const upd = kbInfo.updated_at || (state.meta && state.meta.kbUpdatedAt) || (g && g.updatedAt ? String(g.updatedAt).slice(0, 10) : '');
+    const cnt = kbInfo.loaded ? kbInfo.count : ((state.meta && state.meta.kbCount != null) ? state.meta.kbCount : null);
+    const chars = kbInfo.chars || (g ? String(g.text || '').length : 0);
+    const name = kbInfo.title || (g ? String(g.name || '').replace(/^📚\s*/, '') : '통합 지침서 v2');
+    return '<div class="kb-box" id="kbInfoBox">' +
+      '<div class="kb-top"><b>📚 ' + esc(name) + ' · 자동 탑재</b><span class="kb-badge">기본 내장 · 0원</span></div>' +
+      '<div class="kb-meta">버전 <b>' + esc(ver || '불러오는 중') + '</b> · 수정일 <b>' + esc(upd || '확인 중') + '</b> · 지식 <b>' +
+      (cnt != null ? cnt + '건' : '—') + '</b> · ' + Number(chars).toLocaleString('ko-KR') + '자' +
+      (kbInfo.loaded ? '' : ' · <span style="color:#8A8A6A">오프라인 저장본</span>') + '</div>' +
+      '<div class="hint">앱을 열 때 <b>knowledge_base.json</b>을 자동으로 불러옵니다. 매일 새벽 02:00 교육 요약이 추가되면 다음 실행부터 자동 반영됩니다. 아래에서 .md 파일을 직접 추가하는 기능도 그대로 씁니다.</div>' +
+      '</div>';
+  }
+
   function loadState() {
     let loaded = null;
     const raw = storeGet(LS_STATE);
@@ -1399,6 +1515,26 @@ body{
     if (k) storeSet(LS_OPENAI, k); else storeDel(LS_OPENAI);
     loadOpenaiKey();
   }
+  function loadGroqKey() {
+    let key = '';
+    try { key = String(storeGet(LS_GROQ) || '').trim(); } catch (e) { key = ''; }
+    ai.groqKey = key; ai.groqEnabled = !!key; ai.groqMasked = maskKey(key);
+  }
+  function setGroqKey(key) {
+    const k = String(key || '').trim();
+    if (k) storeSet(LS_GROQ, k); else storeDel(LS_GROQ);
+    loadGroqKey();
+  }
+  function loadOpenrouterKey() {
+    let key = '';
+    try { key = String(storeGet(LS_OPENROUTER) || '').trim(); } catch (e) { key = ''; }
+    ai.openrouterKey = key; ai.openrouterEnabled = !!key; ai.openrouterMasked = maskKey(key);
+  }
+  function setOpenrouterKey(key) {
+    const k = String(key || '').trim();
+    if (k) storeSet(LS_OPENROUTER, k); else storeDel(LS_OPENROUTER);
+    loadOpenrouterKey();
+  }
 
   function renderStoreBadge() {
     const b = $('#storeBadge');
@@ -1433,9 +1569,44 @@ body{
   const OPENAI_EST_IN = 2000;   // 지침·대화·지시 포함 보수적 입력 토큰
   const OPENAI_EST_OUT = 700;   // 답변 + 생각(reasoning) 토큰
 
+  /* 🆓 무료 AI — Groq (무료 API · 카드 불필요) · OpenRouter (:free 모델 전용)
+     · 모델 목록은 2026-12-21 기준으로 웹에서 확인한 무료 티어 모델만 넣었다.
+     · Groq: llama-3.3-70b-versatile · llama-3.1-8b-instant는 2026-08-16 무료 티어 종료(엔터프라이즈 전용).
+       현재 무료 티어(2026-12-15 고지): openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b.
+     · OpenRouter: 입력·출력 단가가 모두 $0인 :free text 모델만 골랐다. */
+  const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+  const GROQ_KEYS_URL = 'https://console.groq.com/keys';
+  const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+  const OPENROUTER_KEYS_URL = 'https://openrouter.ai/keys';
+  const GROQ_MODELS = {
+    'openai/gpt-oss-120b': { label: 'GPT-OSS 120B', note: '무료 · 기본 · 균형', free: true },
+    'openai/gpt-oss-20b': { label: 'GPT-OSS 20B', note: '무료 · 빠름', free: true },
+    'qwen/qwen3.8-27b': { label: 'Qwen3.8 27B', note: '무료 · 프리뷰', free: true },
+    'llama-3.3-70b-versatile': { label: 'Llama 3.3 70B', note: '구형 · 무료 티어 2026-08-16 종료(엔터프라이즈 전용)', free: true }
+  };
+  const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
+  const OPENROUTER_MODELS = {
+    'google/gemma-4-31b-it:free': { label: 'Gemma 4 31B (free)', note: '무료 · 기본 · 범용', free: true },
+    'z-ai/glm-5.3:free': { label: 'GLM 5.3 (free)', note: '무료 · 추론', free: true },
+    'nvidia/nemotron-3-ultra-550b-a55b:free': { label: 'Nemotron 3 Ultra (free)', note: '무료 · 추론', free: true },
+    'nvidia/nemotron-3.5-lightning:free': { label: 'Nemotron 3.5 Lightning (free)', note: '무료 · 빠름', free: true },
+    'prime-intellect/intellect-4:free': { label: 'INTELLECT-4 (free)', note: '무료 · 대형 MoE', free: true },
+    'openrouter/free': { label: 'Free Models Router', note: '무료 · 자동 선택', free: true }
+  };
+  const OPENROUTER_DEFAULT_MODEL = 'google/gemma-4-31b-it:free';
+  function normalizeGroqModel(m) {
+    const s = String(m || '').trim();
+    return Object.prototype.hasOwnProperty.call(GROQ_MODELS, s) ? s : GROQ_DEFAULT_MODEL;
+  }
+  function normalizeOpenRouterModel(m) {
+    const s = String(m || '').trim();
+    return Object.prototype.hasOwnProperty.call(OPENROUTER_MODELS, s) ? s : OPENROUTER_DEFAULT_MODEL;
+  }
+
   function priceOf(model) {
     if (PRICING[model]) return PRICING[model];
     if (OPENAI_MODELS[model]) return { in: OPENAI_MODELS[model].in, out: OPENAI_MODELS[model].out };
+    if (GROQ_MODELS[model] || OPENROUTER_MODELS[model]) return { in: 0, out: 0 };
     return PRICING['gemini-3.5-flash-lite'];
   }
   function normalizeOpenAIModel(m) {
@@ -1498,7 +1669,7 @@ body{
   function renderCost() {
     const chip = $('#costChip');
     if (!chip) return;
-    const show = !!((ai.enabled || ai.openaiEnabled) && state && state.settings.showCost);
+    const show = !!((ai.enabled || ai.openaiEnabled || ai.groqEnabled || ai.openrouterEnabled) && state && state.settings.showCost);
     chip.classList.toggle('hide', !show);
     if (!show) return;
     const t = usageToday();
@@ -1509,7 +1680,20 @@ body{
   }
 
   /* ───────── 렌더 ───────── */
-  function assistantById(id) { return state.assistants.find((a) => a.id === id); }
+  /* 🆓 무료 AI는 state.assistants(5명)에 넣지 않고 가상 비서로 둔다 — @all·비서현황·기존 동작 영향 없음 */
+  const FREE_ALIASES = ['무료', '무료ai', '그록', 'groq', '오픈라우터', 'openrouter'];
+  function freeAssistant() {
+    return {
+      id: 'free', name: '무료', emoji: '🆓', title: '무료 AI 비서', tint: '#E7F4EC', color: '#2F7D57',
+      role: '무료 AI (Groq · OpenRouter :free, 0원)', alias: '',
+      aliases: FREE_ALIASES.slice(),
+      status: '대기중', lastReport: '', todayCount: 0, countDate: '', virtual: true
+    };
+  }
+  function assistantById(id) {
+    if (id === 'free') return freeAssistant();
+    return state.assistants.find((a) => a.id === id);
+  }
   function activeRoom() { return state.rooms.find((r) => r.id === state.activeRoom) || state.rooms[0]; }
 
   /* ───────── 🗺️ 오피스 맵 ───────── */
@@ -1638,7 +1822,8 @@ body{
     let tag = '';
     if (m.tag === 'AI') tag = '<span class="tag ai">AI</span>';
     else if (m.tag === 'GPT') tag = '<span class="tag gpt">GPT</span>';
-    else if (m.tag === '로컬' && (ai.enabled || ai.openaiEnabled)) tag = '<span class="tag">로컬</span>';
+    else if (m.tag === '무료') tag = '<span class="tag free">무료</span>';
+    else if (m.tag === '로컬' && (ai.enabled || ai.openaiEnabled || ai.groqEnabled || ai.openrouterEnabled)) tag = '<span class="tag">로컬</span>';
     else if (m.tag === '오류') tag = '<span class="tag err">오류</span>';
     return '<div class="m-ai" style="--tint:' + esc(a.tint) + '">' +
       '<div class="a-avatar">' + esc(a.emoji) + '</div>' +
@@ -1670,10 +1855,23 @@ body{
       '<span>' + esc(c.emoji) + '</span>' + esc(c.label) + '</button>').join('');
 
     const mentions = [{ key: 'all', label: '@all', emoji: '📣' }].concat(
-      state.assistants.map((a) => ({ key: a.name, label: '@' + a.name, emoji: a.emoji }))
+      state.assistants.map((a) => ({ key: a.name, label: '@' + a.name, emoji: a.emoji })),
+      [
+        { key: '무료', label: '@무료', emoji: '🆓' },
+        { key: '그록', label: '@그록', emoji: '⚡' },
+        { key: '오픈라우터', label: '@오픈라우터', emoji: '🌐' }
+      ]
     );
     $('#mentionChips').innerHTML = '<span class="lbl">멘션</span>' + mentions.map((m) =>
       '<button class="chip mention" data-mention="' + esc(m.key) + '"><span>' + esc(m.emoji) + '</span>' + esc(m.label) + '</button>').join('');
+    /* 응답 모델 선택기 (v8) — 멘션이 없을 때 기본 응답 AI를 고른다 */
+    const respSel = state.settings.responseModel || 'auto';
+    const respModels = [
+      ['auto', '자동'], ['gemini', 'Gemini'], ['gpt', '지피티'], ['groq', 'Groq 무료'], ['openrouter', 'OpenRouter 무료']
+    ];
+    const rmEl = $('#respModelChips');
+    if (rmEl) rmEl.innerHTML = respModels.map(([v, l]) =>
+      '<button class="chip' + (respSel === v ? ' active' : '') + '" data-resp="' + v + '">' + esc(l) + '</button>').join('');
     requestAnimationFrame(markOverflow);
   }
 
@@ -1790,9 +1988,10 @@ body{
         (a.aliases || []).some((al) => norm(al) === r)
       );
       if (hit && !ids.includes(hit.id)) ids.push(hit.id);
+      if (FREE_ALIASES.includes(r) && !ids.includes('free')) ids.push('free');
     }
     if (!ids.length) return [state.assistants[0]];
-    return ids.map((id) => assistantById(id)).filter(Boolean);
+    return ids.map((id) => (id === 'free' ? freeAssistant() : assistantById(id))).filter(Boolean);
   }
 
   function summarize(text, max) {
@@ -2382,6 +2581,169 @@ body{
     });
   }
 
+  /* ───────── 🆓 무료 AI (Groq · OpenRouter :free) — OpenAI 호환 chat/completions ───────── */
+  function freeProviderName(provider) { return provider === 'openrouter' ? 'OpenRouter' : 'Groq'; }
+  function freeKeyUrl(provider) { return provider === 'openrouter' ? OPENROUTER_KEYS_URL : GROQ_KEYS_URL; }
+  function freeKeyOf(provider) { return provider === 'openrouter' ? ai.openrouterKey : ai.groqKey; }
+  function freeModelOf(provider) {
+    return provider === 'openrouter' ? normalizeOpenRouterModel(state.settings.openrouterModel) : normalizeGroqModel(state.settings.groqModel);
+  }
+  function detectFreeProvider(text, selector) {
+    const t = String(text || '').toLowerCase();
+    if (/@(그록|groq)/.test(t)) return 'groq';
+    if (/@(오픈라우터|openrouter)/.test(t)) return 'openrouter';
+    if (selector === 'groq' || selector === 'openrouter') return selector;
+    const pref = state.settings.freeProvider || 'auto';
+    if (pref === 'groq' || pref === 'openrouter') return pref;
+    if (ai.groqEnabled) return 'groq';
+    if (ai.openrouterEnabled) return 'openrouter';
+    return 'groq';
+  }
+
+  function buildFreeSystem(a, provider) {
+    const p = state.profile;
+    const gb = guideBlock(GUIDE_MAX_TOTAL);
+    const d = new Date();
+    const dayStr = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' +
+      ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + '요일';
+    const pname = provider === 'openrouter' ? 'OpenRouter :free 무료 모델' : 'Groq 무료 모델';
+    const out = [];
+    out.push('너는 "' + (p.officeName || '마르스 비서실') + '"의 무료 AI 비서 "' + ((a && a.name) || '무료') + '"(' + pname + ')다. 무료 티어로 동작하므로 답변은 짧고 바로 쓸 수 있게 쓴다.');
+    out.push('사용자는 "' + (p.ownerName || '마르스') + '" 님(호칭: ' + (p.ownerTitle || '대장님') + ')이며, 경기 수원에서 사무기기(복사기·프린터·스캐너) 임대·수리·초과사용량 청구와 기업용 PC 공급을 하는 "수우전산"을 운영한다.');
+    out.push('오늘: ' + dayStr + ' (Asia/Seoul)');
+    out.push('담당: 무료 AI 보조 — 요약·정리·초안·질문 답변·생각 정리. 전략·실행 판단은 다른 비서(니케·지피티 등)의 몫이라고 필요하면 한 문장으로 짚는다.');
+    out.push('');
+    if (gb.text) {
+      out.push('[최우선 규칙 — 대장님이 넣은 비서실 지침 · 통합 지침서]');
+      out.push('아래 지침은 일반 상식·기본 성향보다 우선한다. 숫자·순서·표기·금지사항을 그대로 따르고, 지침을 적용했으면 근거를 짧게 밝힌다. 지침에 없는 내용을 지침에 있는 것처럼 말하지 않는다.');
+      out.push('');
+      out.push(gb.text);
+      out.push('');
+    } else {
+      out.push('[지침] 아직 등록된 지침이 없다. 일반적인 실무 비서 기준으로 답한다.');
+      out.push('');
+    }
+    out.push('[답변 기준 — 이걸 어기면 실패다]');
+    out.push('1) 인사·감탄·다짐으로 시작하지 않는다. 첫 문장은 결론이나 답이다.');
+    out.push('2) 확인된 값만 쓰고 모르는 값은 "확인 필요"로 남긴다. 숫자·날짜·링크를 지어내지 않는다.');
+    out.push('3) 승인 없이 대외 발송·결제·예약을 "했다"고 말하지 않는다.');
+    out.push('4) 분량은 3~5문장 또는 ①②③ 단계, 500자 이내. 이모지는 최대 1개.');
+    out.push('5) 출력은 일반 한국어 텍스트만. JSON·코드블록으로 감싸지 않는다.');
+    return out.join('\n');
+  }
+
+  function friendlyFreeError(status, body, provider) {
+    const err = (body && body.error) || {};
+    const msg = String((typeof err === 'object' ? err.message : '') || (typeof body === 'string' ? body : '') || '').slice(0, 240);
+    const nm = freeProviderName(provider);
+    if (status === 401 || /invalid api key|incorrect api key|unauthorized|no auth/i.test(msg)) {
+      return nm + ' 키가 올바르지 않습니다. ' + freeKeyUrl(provider) + ' 에서 키를 다시 확인해 주세요.';
+    }
+    if (status === 429) {
+      return nm + ' 무료 한도를 넘었습니다(429). 잠시 후 다시 시도하거나 다른 무료 모델을 골라 주세요.' + (msg ? ' (' + msg + ')' : '');
+    }
+    if (status === 404 || /model.*(not found|does not exist|decommissioned|retired|not a valid model)|no endpoints found/i.test(msg)) {
+      return nm + ' 모델을 찾을 수 없습니다. 설정에서 무료 모델을 다시 골라 주세요.';
+    }
+    if (status === 403) return nm + ' 키 권한이 막혔습니다(403). ' + (msg || '키·계정 상태를 확인해 주세요.');
+    if (status === 400) return nm + ' 요청이 거부되었습니다(400): ' + (msg || '모델·입력 형식을 확인해 주세요.');
+    return nm + ' 호출에 실패했습니다(' + status + '): ' + (msg || '알 수 없는 오류');
+  }
+
+  async function callFree(opts) {
+    const o = opts || {};
+    const provider = o.provider === 'openrouter' ? 'openrouter' : 'groq';
+    const key = freeKeyOf(provider);
+    const nm = freeProviderName(provider);
+    if (!key) throw new Error(nm + ' API 키가 없습니다. ⚙️ 설정 → 🆓 무료 AI에서 키를 먼저 저장해 주세요. (' + freeKeyUrl(provider) + ')');
+    const model = o.model || freeModelOf(provider);
+    const messages = [];
+    const sys = String(o.system || '').trim();
+    if (sys) messages.push({ role: 'system', content: sys });
+    (Array.isArray(o.history) ? o.history : []).slice(-8).forEach((h) => {
+      const t = String((h && h.text) || '').trim();
+      if (!t) return;
+      messages.push({ role: (h.role === 'assistant' || h.role === 'model') ? 'assistant' : 'user', content: t });
+    });
+    const prompt = String(o.prompt || '안녕하세요');
+    const atts = (Array.isArray(o.attach) ? o.attach : []).filter((x) => x && x.data && x.mime).slice(0, 4);
+    if (atts.length && provider === 'openrouter') {
+      const parts = [{ type: 'text', text: prompt }];
+      atts.forEach((x) => parts.push({ type: 'image_url', image_url: { url: 'data:' + x.mime + ';base64,' + x.data } }));
+      messages.push({ role: 'user', content: parts });
+    } else {
+      messages.push({ role: 'user', content: prompt });
+    }
+    const payload = { model: model, messages: messages, max_tokens: o.maxTokens || 1200 };
+    if (o.temperature != null) payload.temperature = o.temperature;
+    if (provider === 'groq' && /^openai\/gpt-oss/i.test(model)) payload.reasoning_effort = 'low';
+
+    const url = provider === 'openrouter' ? OPENROUTER_URL : GROQ_URL;
+    const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key };
+    if (provider === 'openrouter') headers['X-Title'] = 'Mars Secretary';
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const limit = o.timeoutMs || 90000;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, limit) : null;
+
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST', headers: headers, body: JSON.stringify(payload),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      if (e && e.name === 'AbortError') {
+        throw new Error('무료 AI 응답이 ' + Math.round(limit / 1000) + '초를 넘어 중단했습니다. 다시 시도해 주세요.');
+      }
+      throw new Error(nm + '에 연결하지 못했습니다. Wi-Fi·모바일 데이터를 확인해 주세요. (브라우저·네트워크가 막는 경우도 있습니다)');
+    }
+    if (timer) clearTimeout(timer);
+
+    const raw = await res.text();
+    let body = null;
+    try { body = JSON.parse(raw); } catch (e) { body = null; }
+    if (!res.ok) throw new Error(friendlyFreeError(res.status, body || raw, provider));
+
+    const j = body || {};
+    const ch = (j.choices || [])[0] || {};
+    const mc = ch.message && ch.message.content;
+    let text = '';
+    if (Array.isArray(mc)) text = mc.map((p) => (p && p.text) || '').join('').trim();
+    else text = String(mc || '').trim();
+    if (!text) {
+      const why = ch.finish_reason ? (' (finish_reason: ' + ch.finish_reason + ')') : '';
+      throw new Error('무료 AI가 빈 응답을 돌려줬습니다' + why + '. 다시 시도해 주세요.');
+    }
+    const um = j.usage || {};
+    const promptTokens = um.prompt_tokens || 0;
+    const outputTokens = um.completion_tokens || 0;
+    recordUsage(model, promptTokens, outputTokens);   // 무료 모델 단가 0 → 비용 0원, 호출 횟수만 집계
+    return {
+      text: text, model: model, provider: provider,
+      usage: { promptTokens: promptTokens, outputTokens: outputTokens, totalTokens: um.total_tokens || (promptTokens + outputTokens) },
+      cost: { usd: 0, krw: 0 }
+    };
+  }
+
+  async function freeReply(a, text, files, provider) {
+    const list = files || [];
+    const pics = list.filter((x) => x.kind === 'image' && x.data);
+    const pdfs = list.filter((x) => x.kind === 'pdf');
+    let note = attachPromptNote(list);
+    if (pdfs.length) note += '\n\n[안내] PDF ' + pdfs.length + '건은 무료 AI가 직접 읽을 수 없어 이번 답변에서 제외했습니다.';
+    if (pics.length && provider !== 'openrouter') note += '\n\n[안내] 사진 ' + pics.length + '건은 Groq 무료 모델이 읽지 못해 이번 답변에서 제외했습니다.';
+    return await callFree({
+      provider: provider,
+      system: buildFreeSystem(a, provider),
+      history: historyForOpenAI(),
+      prompt: '대장님 지시: ' + text.replace(/@[^\s@,]+/g, '').trim() + note + textAttachmentBlock(list),
+      model: freeModelOf(provider),
+      attach: provider === 'openrouter' ? pics : [],
+      maxTokens: 1200
+    });
+  }
+
   /* ───────── 메시지·작업 ───────── */
   function addMessage(m) {
     const list = state.messages[state.activeRoom];
@@ -2466,9 +2828,12 @@ body{
     /* 사진·PDF 읽기와 이미지 생성은 Gemini 키가 있어야 합니다.
        단, 지피티(@지피티)에게 사진만 보내는 경우는 OpenAI 키만 있으면 됩니다. */
     if ((files.length || imgMode) && senderId === 'owner' && !ai.enabled) {
-      const gptPicOnly = !imgMode && ai.openaiEnabled && parseTargets(text).some((a) => a.id === 'gpt');
-      if (!gptPicOnly) {
-        toast('⚙️ 사진·PDF 읽기와 이미지 생성은 Google Gemini 키가 필요합니다(지피티는 사진만 읽습니다). 설정에서 AI Studio 키를 넣어 주세요.');
+      const earlyTargets = parseTargets(text);
+      const gptPicOnly = !imgMode && ai.openaiEnabled && earlyTargets.some((a) => a.id === 'gpt');
+      const freeOk = !imgMode && earlyTargets.some((a) => a.id === 'free') &&
+        !!freeKeyOf(detectFreeProvider(text, state.settings.responseModel || 'auto'));
+      if (!gptPicOnly && !freeOk) {
+        toast('⚙️ 사진·PDF 읽기와 이미지 생성은 Google Gemini 키가 필요합니다(지피티는 사진만, 무료 AI는 키가 있으면 문서·일부 사진을 읽습니다). 설정에서 AI Studio 키를 넣어 주세요.');
         openSettings();
         return;
       }
@@ -2514,13 +2879,17 @@ body{
       return;
     }
 
-    /* ── 🧠 지피티(OpenAI)는 Gemini 합본 호출에서 분리한다 ───────── */
-    let gemTargets = targets0.slice();
+    /* ── 응답 모델 선택기(v8) — 멘션이 없을 때만 고른 모델로 기본 라우팅 ── */
+    const respSel = state.settings.responseModel || 'auto';
+    const hasMention = /@[^\s@,]+/.test(text);
+    if (!hasMention && respSel === 'gpt') targets0 = [assistantById('gpt')];
+    if (!hasMention && (respSel === 'groq' || respSel === 'openrouter')) targets0 = [freeAssistant()];
+
+    /* ── 🧠 지피티(OpenAI) · 🆓 무료 AI는 Gemini 합본 호출에서 분리한다 ───────── */
     let gptTarget = null;
     if (targets0.some((a) => a.id === 'gpt')) {
       const onlyGpt = targets0.length === 1;
       gptTarget = targets0.find((a) => a.id === 'gpt');
-      gemTargets = targets0.filter((a) => a.id !== 'gpt');
       if (!ai.openaiEnabled) {
         gptTarget = null;
         if (onlyGpt) {
@@ -2542,11 +2911,39 @@ body{
       }
     }
 
+    let freeTarget = null, freeProvider = null;
+    if (targets0.some((a) => a.id === 'free')) {
+      freeProvider = detectFreeProvider(text, respSel);
+      const onlyFree = targets0.length === 1;
+      if (!freeKeyOf(freeProvider)) {
+        const nm = freeProviderName(freeProvider);
+        const guideMsg = '🔑 ' + nm + ' 무료 키가 필요합니다. 설정(⚙️) → 「🆓 무료 AI」에서 키를 넣어 주세요 · 키 발급 ' + freeKeyUrl(freeProvider) +
+          ' (무료 티어 · 0원 · 카드 불필요' + (freeProvider === 'openrouter' ? ' · :free 모델 전용' : '') + ')';
+        if (onlyFree) {
+          addMessage({ type: 'system', text: guideMsg });
+          renderChatOnly(true);
+          save();
+          busy = false; $('#btnSend').disabled = false;
+          toast('🆓 ' + nm + ' 무료 키가 필요합니다 · 설정을 열었습니다');
+          openSettings();
+          setTimeout(() => { const sec = $('#freeSec'); if (sec) sec.scrollIntoView({ block: 'start' }); }, 260);
+          return;
+        }
+        addMessage({ type: 'system', text: '🆓 무료 AI는 ' + nm + ' 키 미등록으로 이번 회의에서 건너뜁니다 · 키 발급 ' + freeKeyUrl(freeProvider) });
+        targets0 = targets0.filter((a) => a.id !== 'free');
+        renderChatOnly(true);
+      } else {
+        freeTarget = freeAssistant();
+      }
+    }
+    const gemTargets = targets0.filter((a) => a.id !== 'gpt' && a.id !== 'free');
+
     const useAI = !!(gemTargets.length && (files.length ? ai.enabled : shouldUseAI(text)));
     const useGPT = !!gptTarget;
-    if (useAI || useGPT) {
+    const useFree = !!freeTarget;
+    if (useAI || useGPT || useFree) {
       const t0 = Date.now();
-      let gemRes = null, gemErr = null, gptRes = null, gptErr = null;
+      let gemRes = null, gemErr = null, gptRes = null, gptErr = null, freeRes = null, freeErr = null;
 
       if (useGPT) {
         draft.typingId = gptTarget.id;
@@ -2554,6 +2951,14 @@ body{
         renderStaff();
         try { gptRes = await gptReply(gptTarget, text, files); }
         catch (e) { gptErr = e; }
+        hideTyping();
+      }
+      if (useFree) {
+        draft.typingId = 'free';
+        showTyping(freeTarget, freeProviderName(freeProvider) + ' 무료 · 작성 중…');
+        renderStaff();
+        try { freeRes = await freeReply(freeTarget, text, files, freeProvider); }
+        catch (e) { freeErr = e; }
         hideTyping();
       }
       if (useAI) {
@@ -2567,6 +2972,7 @@ body{
       const elapsed = Date.now() - t0;
 
       if (gptErr) addMessage({ type: 'system', text: '🧠 지피티 호출 실패 — ' + gptErr.message });
+      if (freeErr) addMessage({ type: 'system', text: '🆓 무료 AI 호출 실패 — ' + freeErr.message });
       if (gemRes && gemRes.fallbackLocal) {
         addMessage({ type: 'system', text: 'AI 응답 형식을 읽지 못해 이번 지시는 로컬 응답으로 대체했습니다.' });
       }
@@ -2580,6 +2986,8 @@ body{
         let body = '', tag = '로컬';
         if (a.id === 'gpt') {
           if (gptRes && gptRes.text) { body = gptRes.text; tag = 'GPT'; }
+        } else if (a.id === 'free') {
+          if (freeRes && freeRes.text) { body = freeRes.text; tag = '무료'; }
         } else if (gemRes && gemRes.map && gemRes.map[a.id]) {
           body = gemRes.map[a.id]; tag = 'AI';
         }
@@ -2594,9 +3002,10 @@ body{
       busy = false; $('#btnSend').disabled = false;
       save(); renderAll();
       const totalKrw = (gemRes && gemRes.cost ? gemRes.cost.krw : 0) + (gptRes && gptRes.cost ? gptRes.cost.krw : 0);
-      const calls = (gemRes ? 1 : 0) + (gptRes ? 1 : 0);
+      const calls = (gemRes ? 1 : 0) + (gptRes ? 1 : 0) + (freeRes ? 1 : 0);
       if (calls) {
-        toast('🤖 AI ' + calls + '회 호출 · ' + targets0.length + '명 응답 · 약 ' + wonText(totalKrw) + ' (' + (elapsed / 1000).toFixed(1) + '초)');
+        const onlyFreeCall = !!(freeRes && !gemRes && !gptRes);
+        toast('🤖 AI ' + calls + '회 호출 · ' + targets0.length + '명 응답 · ' + (onlyFreeCall ? '0원 (무료 티어)' : '약 ' + wonText(totalKrw)) + ' (' + (elapsed / 1000).toFixed(1) + '초)');
       } else {
         toast('🤖 AI 응답 완료 · ' + targets0.length + '명');
       }
@@ -2621,7 +3030,7 @@ body{
     draft.typingId = null;
     busy = false; $('#btnSend').disabled = false;
     save(); renderAll(); renderCost();
-    if ((ai.enabled || ai.openaiEnabled) && !useAI) {
+    if ((ai.enabled || ai.openaiEnabled || ai.groqEnabled || ai.openrouterEnabled) && !useAI) {
       toast('⚡ 스마트 절약 모드 · 로컬 응답(무료) · 작업실에 ' + targets0.length + '건 등록');
     } else {
       toast('📋 작업실에 ' + targets0.length + '건 등록했습니다');
@@ -3458,8 +3867,14 @@ body{
       imageSize: state.settings.imageSize || '1K',
       imageAspect: state.settings.imageAspect || '1:1',
       openaiModel: normalizeOpenAIModel(state.settings.openaiModel),
+      responseModel: state.settings.responseModel || 'auto',
+      groqModel: normalizeGroqModel(state.settings.groqModel),
+      openrouterModel: normalizeOpenRouterModel(state.settings.openrouterModel),
+      freeProvider: state.settings.freeProvider || 'auto',
       testResult: draft.sheet ? draft.sheet.testResult : null,
-      openaiTestResult: draft.sheet ? draft.sheet.openaiTestResult : null
+      openaiTestResult: draft.sheet ? draft.sheet.openaiTestResult : null,
+      groqTestResult: draft.sheet ? draft.sheet.groqTestResult : null,
+      openrouterTestResult: draft.sheet ? draft.sheet.openrouterTestResult : null
     };
     draft.gd = null;
     renderSheet();
@@ -3539,7 +3954,7 @@ body{
   }
 
   function guideHTML() {
-    return gdStatHTML() + gdListHTML() + gdEditorHTML() +
+    return kbInfoHTML() + gdStatHTML() + gdListHTML() + gdEditorHTML() +
       '<div class="row" style="margin-top:2px">' +
       '<label class="btn mini" for="guideFile" style="display:inline-flex;align-items:center;margin:0">📄 .md·.txt 불러오기</label>' +
       '<button class="btn mini ghost" data-gd="new">✍️ 직접 쓰기</button>' +
@@ -3568,6 +3983,7 @@ body{
       if (g) {
         g.name = name; g.text = body; g.updatedAt = nowISO();
         if (g.preset) g.source = '내장(수정)';
+        if (g.id === KB_GUIDE_ID) { g.kbEdited = true; g.source = '내장 v2(수정)'; }
       }
       toast('지침 「' + name + '」을 저장했습니다');
     } else {
@@ -3750,6 +4166,49 @@ body{
       '키가 없으면 지피티만 조용히 빠지고 나머지 4명이 정상으로 답합니다.</div>' +
       '</div>' +
 
+      /* 🆓 무료 AI (Groq · OpenRouter :free) — v8 */
+      '<div class="sec free-sec" id="freeSec"><p class="sec-title">🆓 무료 AI (Groq · OpenRouter :free) <span class="free-badge">예상 비용 0원 (무료 티어)</span></p>' +
+      '<div class="notice" style="margin-bottom:9px">💡 <b>추가 비용 0원</b> — 카드 등록 없이 무료 API 키만 넣으면 됩니다. 키는 <b>이 폰 브라우저에만</b> 저장되고 저장소·백업 파일에는 남지 않습니다. ' +
+      '지목은 <b>@무료</b>(아래 우선 순위) · <b>@그록</b> · <b>@오픈라우터</b>, 또는 회의실 <b>「응답 AI」</b> 선택기로 고릅니다.</div>' +
+
+      '<div class="field"><label>Groq API 키 (무료 API · 카드 불필요)</label>' +
+      '<input id="setGroqKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' +
+      (ai.groqEnabled ? '등록됨 · ' + esc(ai.groqMasked) + ' (바꾸려면 새 키 입력)' : 'gsk_... 로 시작하는 키 붙여넣기') + '">' +
+      '<div class="hint">발급 링크: <a class="free-link" href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> · ' +
+      '엔드포인트 <code>https://api.groq.com/openai/v1/chat/completions</code> (OpenAI 호환) · 무료 티어 한도(2026-12-15 고지): 모델당 분당 10회 · 하루 100회 · 하루 200K 토큰.</div></div>' +
+      '<div class="field"><label>Groq 무료 모델</label><select id="setGroqModel">' +
+      Object.keys(GROQ_MODELS).map((m) => '<option value="' + esc(m) + '"' + (s.groqModel === m ? ' selected' : '') + '>' +
+        esc(GROQ_MODELS[m].label) + ' (' + esc(m) + ') · ' + esc(GROQ_MODELS[m].note) + '</option>').join('') +
+      '</select><div class="hint">기본 <b>openai/gpt-oss-120b</b> · 1회 예상 <b>0원 (무료 티어)</b>. ' +
+      'llama-3.3-70b-versatile은 2026-08-16 무료 티어가 종료(엔터프라이즈 전용)되어 기본에서 뺐습니다.</div></div>' +
+      '<div class="row"><button class="btn mini" id="btnTestGroq">🔌 Groq 연결 테스트</button>' +
+      '<button class="btn mini ghost" id="btnClearGroqKey">키 삭제</button><span class="free-badge">0원 (무료 티어)</span></div>' +
+      '<div id="groqTestResult" class="status-line ' + (s.groqTestResult && s.groqTestResult.ok ? 'ok' : (s.groqTestResult ? 'err' : '')) + '">' +
+      esc(s.groqTestResult ? s.groqTestResult.msg : '') + '</div>' +
+
+      '<div class="field" style="margin-top:12px"><label>OpenRouter API 키 (무료 :free 모델 전용)</label>' +
+      '<input id="setOpenrouterKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' +
+      (ai.openrouterEnabled ? '등록됨 · ' + esc(ai.openrouterMasked) + ' (바꾸려면 새 키 입력)' : 'sk-or-v1-... 로 시작하는 키 붙여넣기') + '">' +
+      '<div class="hint">발급 링크: <a class="free-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> · ' +
+      '엔드포인트 <code>https://openrouter.ai/api/v1/chat/completions</code> · <b>:free</b> 모델만 부릅니다(유료 모델 호출 없음). 무료 모델은 계정 요청 한도가 있습니다.</div></div>' +
+      '<div class="field"><label>OpenRouter 무료(:free) 모델</label><select id="setOpenrouterModel">' +
+      Object.keys(OPENROUTER_MODELS).map((m) => '<option value="' + esc(m) + '"' + (s.openrouterModel === m ? ' selected' : '') + '>' +
+        esc(OPENROUTER_MODELS[m].label) + ' · ' + esc(OPENROUTER_MODELS[m].note) + '</option>').join('') +
+      '</select><div class="hint">2026-12-21 OpenRouter 모델 목록에서 <b>입력·출력 단가가 모두 $0</b>인 text 모델만 골랐습니다. ' +
+      '기본 <b>google/gemma-4-31b-it:free</b> · 1회 예상 <b>0원 (무료 티어)</b>.</div></div>' +
+      '<div class="row"><button class="btn mini" id="btnTestOpenrouter">🔌 OpenRouter 연결 테스트</button>' +
+      '<button class="btn mini ghost" id="btnClearOpenrouterKey">키 삭제</button><span class="free-badge">0원 (무료 티어)</span></div>' +
+      '<div id="openrouterTestResult" class="status-line ' + (s.openrouterTestResult && s.openrouterTestResult.ok ? 'ok' : (s.openrouterTestResult ? 'err' : '')) + '">' +
+      esc(s.openrouterTestResult ? s.openrouterTestResult.msg : '') + '</div>' +
+
+      '<div class="field" style="margin-top:10px"><label>@무료 지목 시 우선할 곳</label><div class="seg" id="segFreeProvider">' +
+      '<button data-freeprov="auto" class="' + (s.freeProvider === 'auto' ? 'on' : '') + '">자동</button>' +
+      '<button data-freeprov="groq" class="' + (s.freeProvider === 'groq' ? 'on' : '') + '">Groq</button>' +
+      '<button data-freeprov="openrouter" class="' + (s.freeProvider === 'openrouter' ? 'on' : '') + '">OpenRouter</button>' +
+      '</div><div class="hint">자동 = 키가 등록된 곳(둘 다면 Groq 우선). @그록 · @오픈라우터는 해당 서비스로 바로 갑니다.</div></div>' +
+      '<div class="notice" style="margin-top:8px">🆓 무료 AI도 <b>통합 지침서·공통 지침을 그대로</b> 넣어 답합니다. 키가 없으면 발급 링크와 안내만 보여 주고 Gemini·지피티 동작에는 영향이 없습니다.</div>' +
+      '</div>' +
+
       /* 이미지 생성 */
       '<div class="sec"><p class="sec-title">🎨 이미지 생성 (Nano Banana)</p>' +
       '<div class="field"><label>모델</label><select id="setImgModel">' +
@@ -3851,6 +4310,33 @@ body{
       renderSheet(); renderCost();
       toast('OpenAI 키를 삭제했습니다.');
     });
+    /* 🆓 무료 AI(v8) */
+    const gqEl = $('#setGroqModel');
+    if (gqEl) gqEl.addEventListener('change', () => { s.groqModel = normalizeGroqModel(gqEl.value); });
+    const orEl = $('#setOpenrouterModel');
+    if (orEl) orEl.addEventListener('change', () => { s.openrouterModel = normalizeOpenRouterModel(orEl.value); });
+    $$('#segFreeProvider button').forEach((b) => b.addEventListener('click', () => {
+      s.freeProvider = ['auto', 'groq', 'openrouter'].includes(b.dataset.freeprov) ? b.dataset.freeprov : 'auto';
+      $$('#segFreeProvider button').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    const testGq = $('#btnTestGroq');
+    if (testGq) testGq.addEventListener('click', () => testFree('groq'));
+    const testOr = $('#btnTestOpenrouter');
+    if (testOr) testOr.addEventListener('click', () => testFree('openrouter'));
+    const clearGq = $('#btnClearGroqKey');
+    if (clearGq) clearGq.addEventListener('click', () => {
+      if (!confirm('저장된 Groq API 키를 삭제할까요? (@그록·@무료가 키 안내로 바뀝니다)')) return;
+      setGroqKey('');
+      renderSheet(); renderCost();
+      toast('Groq 키를 삭제했습니다.');
+    });
+    const clearOr = $('#btnClearOpenrouterKey');
+    if (clearOr) clearOr.addEventListener('click', () => {
+      if (!confirm('저장된 OpenRouter API 키를 삭제할까요? (@오픈라우터·@무료가 키 안내로 바뀝니다)')) return;
+      setOpenrouterKey('');
+      renderSheet(); renderCost();
+      toast('OpenRouter 키를 삭제했습니다.');
+    });
     const bk = $('#btnBackup');
     if (bk) bk.addEventListener('click', backupJSON);
     const ur = $('#btnUsageReset2');
@@ -3937,6 +4423,44 @@ body{
     }
   }
 
+  async function testFree(provider) {
+    const s = draft.sheet;
+    if (!s) return;
+    const isOr = provider === 'openrouter';
+    const keyEl = $(isOr ? '#setOpenrouterKey' : '#setGroqKey');
+    const resEl = $(isOr ? '#openrouterTestResult' : '#groqTestResult');
+    if (!resEl) return;
+    const typed = keyEl ? keyEl.value.trim() : '';
+    resEl.className = 'status-line';
+    resEl.textContent = '확인 중…';
+    try {
+      if (typed) { if (isOr) setOpenrouterKey(typed); else setGroqKey(typed); if (keyEl) keyEl.value = ''; }
+      if (!freeKeyOf(provider)) throw new Error((isOr ? 'OpenRouter' : 'Groq') + ' API 키를 먼저 입력해 주세요. (' + freeKeyUrl(provider) + ')');
+      const j = await callFree({
+        provider: provider,
+        system: '짧게 답하세요.',
+        prompt: '연결 확인. "연결 정상"이라고만 답하세요.',
+        model: isOr ? s.openrouterModel : s.groqModel,
+        maxTokens: 128,
+        timeoutMs: 60000
+      });
+      resEl.className = 'status-line ok';
+      resEl.textContent = '✅ 연결 정상 · ' + j.model + ' · 0원 (무료 티어)';
+      const tr = { ok: true, msg: resEl.textContent };
+      if (isOr) s.openrouterTestResult = tr; else s.groqTestResult = tr;
+      s.lastUsage = new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) +
+        ' · ' + j.model + ' · 0원 (무료 티어)';
+      renderCost();
+      save(); saveNow();
+    } catch (e) {
+      resEl.className = 'status-line err';
+      resEl.textContent = '⚠️ ' + e.message;
+      const tr = { ok: false, msg: resEl.textContent };
+      if (isOr) s.openrouterTestResult = tr; else s.groqTestResult = tr;
+      renderCost();
+    }
+  }
+
   function saveSettings() {
     const s = draft.sheet;
     if (!s) { closeSettings(); return; }
@@ -3945,6 +4469,10 @@ body{
     state.settings.showCost = s.showCost;
     state.settings.openaiModel = Object.prototype.hasOwnProperty.call(OPENAI_MODELS, s.openaiModel)
       ? s.openaiModel : OPENAI_DEFAULT_MODEL;
+    state.settings.responseModel = ['auto', 'gemini', 'gpt', 'groq', 'openrouter'].includes(s.responseModel) ? s.responseModel : 'auto';
+    state.settings.groqModel = normalizeGroqModel(s.groqModel);
+    state.settings.openrouterModel = normalizeOpenRouterModel(s.openrouterModel);
+    state.settings.freeProvider = ['auto', 'groq', 'openrouter'].includes(s.freeProvider) ? s.freeProvider : 'auto';
     state.settings.imageModel = Object.prototype.hasOwnProperty.call(IMAGE_MODELS, s.imageModel)
       ? s.imageModel : 'gemini-nano-banana-2.1';
     const spec = IMAGE_MODELS[state.settings.imageModel] || {};
@@ -3967,6 +4495,10 @@ body{
     if (keyEl && keyEl.value.trim()) setKey(keyEl.value.trim());
     const oaKeyEl = $('#setOpenaiKey');
     if (oaKeyEl && oaKeyEl.value.trim()) setOpenaiKey(oaKeyEl.value.trim());
+    const gqKeyEl = $('#setGroqKey');
+    if (gqKeyEl && gqKeyEl.value.trim()) setGroqKey(gqKeyEl.value.trim());
+    const orKeyEl = $('#setOpenrouterKey');
+    if (orKeyEl && orKeyEl.value.trim()) setOpenrouterKey(orKeyEl.value.trim());
     saveNow();
     closeSettings();
     renderAll();
@@ -4037,6 +4569,20 @@ body{
         const inp = $('#input');
         inp.value = (inp.value.replace(/\s+$/, '') + ' @' + key + ' ').replace(/^\s+/, '');
         inp.focus();
+        return;
+      }
+      const respBtn = ev.target.closest('[data-resp]');
+      if (respBtn) {
+        const v = respBtn.dataset.resp || 'auto';
+        state.settings.responseModel = ['auto', 'gemini', 'gpt', 'groq', 'openrouter'].includes(v) ? v : 'auto';
+        save(); renderComposer();
+        if ((v === 'groq' && !ai.groqEnabled) || (v === 'openrouter' && !ai.openrouterEnabled)) {
+          toast('🆓 ' + (v === 'groq' ? 'Groq' : 'OpenRouter') + ' 무료 키를 먼저 넣어 주세요 · 설정을 열었습니다');
+          openSettings();
+          setTimeout(() => { const sec = $('#freeSec'); if (sec) sec.scrollIntoView({ block: 'start' }); }, 260);
+        } else {
+          toast('응답 AI: ' + (respBtn.textContent || v));
+        }
         return;
       }
       const actBtn = ev.target.closest('[data-act]');
@@ -4205,15 +4751,21 @@ body{
     loadState();
     loadKey();
     loadOpenaiKey();
+    loadGroqKey();
+    loadOpenrouterKey();
     renderAll();
     bind();
     renderStoreBadge();
+    /* 📚 통합 지침서 v2 자동 탑재 (fetch 성공 시 지침 목록에 자동 추가·갱신) */
+    loadKnowledgeBase();
     if (!storeOK) {
       setTimeout(() => toast('⚠️ 이 브라우저는 자동 저장이 막혀 있습니다. 설정 → JSON 백업으로 보관하세요.'), 1400);
-    } else if (ai.enabled || ai.openaiEnabled) {
+    } else if (ai.enabled || ai.openaiEnabled || ai.groqEnabled || ai.openrouterEnabled) {
       const parts = [];
       if (ai.enabled) parts.push(state.settings.model);
       if (ai.openaiEnabled) parts.push('지피티 ' + normalizeOpenAIModel(state.settings.openaiModel));
+      if (ai.groqEnabled) parts.push('Groq ' + normalizeGroqModel(state.settings.groqModel));
+      if (ai.openrouterEnabled) parts.push('OpenRouter ' + normalizeOpenRouterModel(state.settings.openrouterModel));
       setTimeout(() => toast('🤖 AI 준비됨 (' + parts.join(' · ') + ')'), 700);
     } else {
       setTimeout(() => toast('👑 스마트 모드로 시작합니다 · 설정에서 AI 키를 넣으면 실제 AI로 답합니다'), 900);
