@@ -576,6 +576,55 @@ input,textarea,select{font-family:inherit;color:inherit}
 .kb-top b{font-size:12px;font-weight:800;color:#33502F}
 .kb-badge{font-size:9.5px;font-weight:800;color:#2F7D57;background:#E4F1E8;border:1px solid #C8E0CF;border-radius:99px;padding:2px 7px;white-space:nowrap}
 .kb-meta{font-size:10.5px;font-weight:700;color:#5B6B52;margin-top:4px;line-height:1.5}
+/* ── v9: 작업실 상단 📚 교육 · 통합 지침서 카드 (knowledge_base.json 자동 렌더) ── */
+.kbsec{border:1px solid #DCE8D4;background:#F6FAF2;border-radius:14px;padding:10px 11px;min-width:0}
+.kbsec-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.kbsec-title{font-size:12.5px;font-weight:800;color:#2F4A2C;letter-spacing:-.2px;line-height:1.4}
+.kbsec-badges{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.kbsec-meta{font-size:10.5px;font-weight:700;color:#5B6B52;margin-top:4px;line-height:1.55;word-break:keep-all}
+.kbsec-up{margin-top:7px;font-size:10.5px;font-weight:800;color:#8A5A14;background:#FFF8E8;border:1px dashed #EBD6A6;border-radius:9px;padding:6px 8px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.kbsec-list{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.kbsec-empty{font-size:10.5px;color:#7C8F74;font-weight:700;background:#FFFEFB;border:1px dashed #CFE0C4;border-radius:10px;padding:9px 10px;text-align:center;line-height:1.6;margin-top:7px}
+.kbsec-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.kbsec-note{font-size:9.5px;color:#7C8F74;font-weight:600;line-height:1.5;word-break:keep-all}
+.kbsec-btn{border:1px solid #C8E0CF;background:#fff;color:#2F6B4C;font-size:10.5px;font-weight:800;border-radius:99px;padding:4px 10px;white-space:nowrap}
+.kbsec-btn:active{background:#EAF4E6}
+.kb-card{border:1px solid #D9E5D1;background:#FFFEFB;border-radius:11px;overflow:hidden;min-width:0}
+.kb-card summary{list-style:none;cursor:pointer;display:flex;align-items:flex-start;gap:6px;padding:9px 10px;outline:none}
+.kb-card summary::-webkit-details-marker{display:none}
+.kb-card summary::after{content:"▾";flex:0 0 auto;color:#7C8F74;font-size:11px;margin-left:auto;padding-top:2px;transition:transform .15s}
+.kb-card[open] summary::after{transform:rotate(180deg)}
+.kb-card[open] summary{border-bottom:1px solid #E5EEDF;background:#FAFDF8}
+.kb-c-main{min-width:0;flex:1 1 auto}
+.kb-c-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.kb-c-date{font-size:9.5px;font-weight:700;color:#8E8B82;white-space:nowrap}
+.kb-c-title{font-size:12px;font-weight:800;color:#2B2A27;line-height:1.45;letter-spacing:-.2px;margin-top:3px;word-break:keep-all;overflow-wrap:anywhere}
+.kb-c-body{padding:9px 11px 11px;font-size:11.5px;line-height:1.72;color:#3D3D3A;word-break:keep-all;overflow-wrap:anywhere}
+.kb-c-body .kb-h{font-size:11.5px;font-weight:800;color:#33502F;margin:9px 0 3px;padding-left:7px;border-left:3px solid #B9D4AE;line-height:1.45}
+.kb-c-body .kb-h:first-child{margin-top:0}
+.kb-c-body ul{margin:2px 0 5px;padding-left:15px}
+.kb-c-body li{margin-bottom:3px}
+.kb-c-body p{margin:3px 0}
+.kb-c-body .kb-q{margin:2px 0;padding:4px 8px;background:#F6FAF2;border-left:3px solid #C8E0CF;border-radius:0 7px 7px 0;color:#44503F}
+.kb-c-body b{color:#2B2A27}
+.kb-c-body code{font-size:10px;background:#F4F7F0;border:1px solid #DFE8D8;border-radius:5px;padding:1px 4px;word-break:break-all}
+.kb-tblwrap{overflow-x:auto;margin:5px 0;-webkit-overflow-scrolling:touch}
+.kb-tbl{width:100%;border-collapse:collapse;font-size:10px;line-height:1.5}
+.kb-tbl td{border:1px solid #DFE8D8;padding:4px 5px;vertical-align:top;word-break:break-word;overflow-wrap:anywhere}
+.kb-tbl tr:first-child td{background:#F3F7EE;font-weight:800;color:#33502F}
+.kb-pill{font-size:9.5px;font-weight:800;border-radius:99px;padding:2px 7px;white-space:nowrap;border:1px solid #C8E0CF;background:#E4F1E8;color:#2F7D57;line-height:1.4}
+.kb-pill.core{background:#FBF0E8;border-color:#EDD4C7;color:#A9583E}
+.kb-pill.edu{background:#E4F1E8;border-color:#C8E0CF;color:#2F7D57}
+.kb-pill.up{background:#FBF3E2;border-color:#F0DDB8;color:#B4720E}
+/* 작업실: 교육 카드 + 필터 + 업무 카드를 한 스크롤로 묶는다 */
+.tasks-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:0 16px 18px;display:flex;flex-direction:column;gap:9px}
+.tasks-scroll::-webkit-scrollbar{width:6px}
+.tasks-scroll::-webkit-scrollbar-thumb{background:#E2DCD2;border-radius:3px}
+.tasks-scroll .filters{padding:2px 0 8px;position:sticky;top:0;z-index:3;background:var(--card);flex:0 0 auto}
+.tasks-scroll .newtask{margin:0;flex:0 0 auto}
+.tasks-scroll .list{flex:0 0 auto;min-height:0;overflow:visible;padding:0}
+.tasks-scroll .list > *{flex:0 0 auto}
 .free-badge{display:inline-block;font-size:9.5px;font-weight:800;color:#2F7D57;background:#E4F1E8;border:1px solid #C8E0CF;border-radius:99px;padding:2px 7px;margin-left:4px;white-space:nowrap}
 .free-link{color:#A9583E;font-weight:800;text-decoration:underline}
 .free-sec code{font-size:9.5px;background:#FAF7F0;border:1px solid #EDE6DA;border-radius:5px;padding:1px 4px;word-break:break-all}
@@ -959,21 +1008,25 @@ body{
         </div>
         <button class="btn primary" id="btnNewTask">+ 새 작업</button>
       </div>
-      <div class="filters" id="taskFilters">
-        <button class="f-chip active" data-filter="all">전체</button>
-        <button class="f-chip" data-filter="대기">대기</button>
-        <button class="f-chip" data-filter="진행중">진행중</button>
-        <button class="f-chip" data-filter="완료">완료</button>
-      </div>
-      <div class="newtask hide" id="newTaskPanel">
-        <input id="newTaskTitle" placeholder="작업 제목 (예: 12월 거래명세서 발행)">
-        <div class="newtask-row">
-          <select id="newTaskOwner"></select>
-          <button class="btn primary" id="btnAddTask">등록</button>
-          <button class="btn ghost" id="btnCancelTask">취소</button>
+      <div class="tasks-scroll" id="tasksScroll">
+        <!-- 📚 교육 · 통합 지침서 (knowledge_base.json 자동 렌더 · v9) -->
+        <div id="taskKbWrap"></div>
+        <div class="filters" id="taskFilters">
+          <button class="f-chip active" data-filter="all">전체</button>
+          <button class="f-chip" data-filter="대기">대기</button>
+          <button class="f-chip" data-filter="진행중">진행중</button>
+          <button class="f-chip" data-filter="완료">완료</button>
         </div>
+        <div class="newtask hide" id="newTaskPanel">
+          <input id="newTaskTitle" placeholder="작업 제목 (예: 12월 거래명세서 발행)">
+          <div class="newtask-row">
+            <select id="newTaskOwner"></select>
+            <button class="btn primary" id="btnAddTask">등록</button>
+            <button class="btn ghost" id="btnCancelTask">취소</button>
+          </div>
+        </div>
+        <div class="list" id="taskList"></div>
       </div>
-      <div class="list" id="taskList"></div>
     </section>
 
     <!-- ───────── 비서현황 ───────── -->
@@ -1091,6 +1144,7 @@ body{
   const LS_GROQ = 'mars_secretary_mobile_groq_v1';
   const LS_OPENROUTER = 'mars_secretary_mobile_openrouter_v1';
   const LS_PROBE = 'mars_secretary_mobile_probe';
+  const LS_KB_CACHE = 'mars_secretary_mobile_kb_cache_v1';
   const memStore = Object.create(null);
   let storeOK = true;
 
@@ -1241,6 +1295,9 @@ body{
   };
   /* 📚 통합 지침서 v2 자동 탑재 상태 (knowledge_base.json) */
   let kbInfo = { loaded: false, version: '', updated_at: '', count: 0, chars: 0, title: '' };
+  /* 📚 작업실 상단 교육 카드용 원본 데이터 · 펼친 카드 기억 */
+  let kbData = null;
+  const kbOpen = {};
   let busy = false;
   let saveTimer = null;
   const draft = {};
@@ -1401,6 +1458,9 @@ body{
       loaded: true, version: String(kb.version || ''), updated_at: String(kb.updated_at || ''),
       count: sessions.length, chars: text.length, title: String(kb.title || '')
     };
+    kbData = kb;
+    try { storeSet(LS_KB_CACHE, JSON.stringify(kb)); } catch (e) {}
+    renderTaskKb();
     const verLabel = '📚 통합 지침서 ' + (kb.version || 'v2') + ' (자동 탑재)';
     const list = state.guidelines || (state.guidelines = []);
     const g = list.find((x) => x.id === KB_GUIDE_ID);
@@ -1432,6 +1492,11 @@ body{
       return true;
     } catch (e) {
       /* 오프라인·file:// 로 열면 fetch가 실패할 수 있다 — 이전에 저장된 자동 탑재 지침은 그대로 쓴다 */
+      try {
+        const rawKb = storeGet(LS_KB_CACHE);
+        const cached = rawKb ? JSON.parse(rawKb) : null;
+        if (cached && Array.isArray(cached.sessions) && cached.sessions.length) { kbData = cached; renderTaskKb(); }
+      } catch (e2) {}
       const g = (state.guidelines || []).find((x) => x.id === KB_GUIDE_ID);
       if (g) {
         kbInfo = {
@@ -1458,6 +1523,123 @@ body{
       (kbInfo.loaded ? '' : ' · <span style="color:#8A8A6A">오프라인 저장본</span>') + '</div>' +
       '<div class="hint">앱을 열 때 <b>knowledge_base.json</b>을 자동으로 불러옵니다. 매일 새벽 02:00 교육 요약이 추가되면 다음 실행부터 자동 반영됩니다. 아래에서 .md 파일을 직접 추가하는 기능도 그대로 씁니다.</div>' +
       '</div>';
+  }
+
+  /* ───────── 📚 작업실 상단 — 교육 회차·지침 보기 카드 (knowledge_base.json 자동 렌더) ─────────
+     · sessions 배열을 그대로 읽어 카드로 그린다(하드코딩 없음). 새벽 02:00 교육이 추가되면 자동으로 늘어난다. */
+  function kbInline(s) {
+    return esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+  function kbTextHTML(text) {
+    const lines = String(text || '').replace(/\r/g, '').split('\n');
+    let html = '', inUl = false;
+    const closeUl = () => { if (inUl) { html += '</ul>'; inUl = false; } };
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) { closeUl(); continue; }
+      if (/^\|.*\|$/.test(line)) {
+        /* 마크다운 표 → 작은 표 (가로 넘침은 감싸는 칸에서만 스크롤) */
+        closeUl();
+        const rows = [];
+        while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
+          const cells = lines[i].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+          if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) rows.push(cells);
+          i++;
+        }
+        i--;
+        if (rows.length) {
+          html += '<div class="kb-tblwrap"><table class="kb-tbl">' + rows.map((cells) =>
+            '<tr>' + cells.map((c) => '<td>' + kbInline(c) + '</td>').join('') + '</tr>').join('') + '</table></div>';
+        }
+        continue;
+      }
+      const hm = line.match(/^#{1,4}\s+(.*)$/);
+      if (hm) { closeUl(); html += '<div class="kb-h">' + kbInline(hm[1]) + '</div>'; continue; }
+      if (/^-{3,}$/.test(line)) { closeUl(); continue; }
+      const bm = line.match(/^[-•]\s+(.*)$/);
+      if (bm) { if (!inUl) { html += '<ul>'; inUl = true; } html += '<li>' + kbInline(bm[1]) + '</li>'; continue; }
+      closeUl();
+      const qm = line.match(/^>\s?(.*)$/);
+      html += '<p' + (qm ? ' class="kb-q"' : '') + '>' + kbInline(qm ? qm[1] : line) + '</p>';
+    }
+    closeUl();
+    return html;
+  }
+  function kbWhenLabel(at) {
+    const s = String(at || '');
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);
+    if (m) return m[1] + (m[2] ? ' ' + m[2] : '');
+    const t = Date.parse(s);
+    if (!isFinite(t)) return s;
+    const d = new Date(t), p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderTaskKb() {
+    const wrap = $('#taskKbWrap');
+    if (!wrap) return;
+    const kb = kbData;
+    const all = kb && Array.isArray(kb.sessions) ? kb.sessions.filter((s) => s && typeof s === 'object') : [];
+    if (!all.length) {
+      wrap.innerHTML = '<div class="kbsec"><div class="kbsec-top"><div class="kbsec-title">📚 교육 · 통합 지침서</div></div>' +
+        '<div class="kbsec-empty">' + (kbInfo.loaded ? '아직 등록된 교육·지침이 없습니다.' : 'knowledge_base.json을 불러오는 중입니다.<br>불러오지 못해도 설정에 저장된 지침은 그대로 동작합니다.') + '</div></div>';
+      return;
+    }
+    const eduAll = all.filter((s) => s.kind === 'edu');
+    const coreAll = all.filter((s) => s.kind !== 'edu');
+    const eduSorted = eduAll.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    /* 보이는 순서: 교육 회차(최신순) → 핵심 지침(최신순) */
+    const ordered = all.slice().sort((a, b) => {
+      const ae = a.kind === 'edu' ? 0 : 1, be = b.kind === 'edu' ? 0 : 1;
+      return ae !== be ? ae - be : String(b.date || '').localeCompare(String(a.date || ''));
+    });
+    const chars = all.reduce((n, s) => n + String(s.text != null ? s.text : (s.summary || '')).length, 0);
+    const ver = String(kb.version || kbInfo.version || '');
+    const upd = String(kb.updated_at || kbInfo.updated_at || '');
+    let html = '<div class="kbsec" id="taskKbSec">' +
+      '<div class="kbsec-top"><div class="kbsec-title">📚 교육 · 통합 지침서</div><div class="kbsec-badges">' +
+      (ver ? '<span class="kb-pill">' + esc(ver) + '</span>' : '') +
+      '<span class="kb-pill">지식 ' + all.length + '건</span>' +
+      (eduAll.length ? '<span class="kb-pill edu">🎓 교육 ' + eduAll.length + '회차 완료</span>' : '') +
+      '<span class="kb-pill">기본 내장 · 0원</span></div></div>' +
+      '<div class="kbsec-meta">' + (upd ? '수정일 <b>' + esc(upd) + '</b> · ' : '') +
+      '핵심 지침 <b>' + coreAll.length + '건</b> · 교육 <b>' + eduAll.length + '회차</b> · ' + Number(chars).toLocaleString('ko-KR') + '자</div>';
+    /* 다음 회차 예정 안내 — knowledge_base.json에 upcoming이 있을 때만. 해당 날짜 교육이 이미 들어왔거나 시각이 한참 지나면 자동으로 숨긴다 */
+    const up = kb && kb.upcoming && typeof kb.upcoming === 'object' ? kb.upcoming : null;
+    if (up && (up.label || up.title)) {
+      const atRaw = String(up.at || up.date || '');
+      const atMs = atRaw ? Date.parse(atRaw) : NaN;
+      const day = atRaw.slice(0, 10);
+      const done = !!day && eduAll.some((s) => String(s.date || '') >= day);
+      const stale = isFinite(atMs) && Date.now() > atMs + 12 * 3600 * 1000;
+      if (!done && !stale) {
+        html += '<div class="kbsec-up">⏰ 다음 회차 · ' + esc(up.label || up.title) + (atRaw ? ' — ' + esc(kbWhenLabel(atRaw)) + ' 예정' : '') + '</div>';
+      }
+    }
+    html += '<div class="kbsec-list">' + ordered.map((s) => {
+      const isEdu = s.kind === 'edu';
+      const id = String(s.id || ('kb-' + (s.date || '')));
+      const label = isEdu ? ('🎓 교육 ' + (eduSorted.indexOf(s) + 1) + '회차') : '📌 핵심 지침';
+      const body = kbTextHTML(s.text != null ? s.text : (s.summary || ''));
+      return '<details class="kb-card" data-kbid="' + esc(id) + '"' + (kbOpen[id] ? ' open' : '') + '>' +
+        '<summary><div class="kb-c-main"><div class="kb-c-top">' +
+        '<span class="kb-pill ' + (isEdu ? 'edu' : 'core') + '">' + label + '</span>' +
+        (s.date ? '<span class="kb-c-date">' + esc(s.date) + '</span>' : '') +
+        (s.score ? '<span class="kb-pill up">' + esc(s.score) + '</span>' : '') +
+        '</div><div class="kb-c-title">' + esc(s.title || id) + '</div></div></summary>' +
+        '<div class="kb-c-body">' + (body || '<p>내용이 없습니다.</p>') + '</div></details>';
+    }).join('') + '</div>';
+    const anyOpen = ordered.some((s) => kbOpen[String(s.id || ('kb-' + (s.date || '')))]);
+    html += '<div class="kbsec-foot"><span class="kbsec-note">knowledge_base.json 자동 반영 · 새벽 02:00 교육이 추가되면 다음 실행에 자동으로 늘어납니다.</span>' +
+      '<button class="kbsec-btn" type="button" data-kb-toggle="' + (anyOpen ? 'close' : 'open') + '">' + (anyOpen ? '모두 접기' : '모두 펼치기') + '</button></div>';
+    html += '</div>';
+    wrap.innerHTML = html;
+  }
+  function kbSyncToggleBtn() {
+    const btn = $('#taskKbWrap [data-kb-toggle]');
+    if (!btn) return;
+    const anyOpen = $$('#taskKbWrap .kb-card').some((x) => x.open);
+    btn.dataset.kbToggle = anyOpen ? 'close' : 'open';
+    btn.textContent = anyOpen ? '모두 접기' : '모두 펼치기';
   }
 
   function loadState() {
@@ -4509,6 +4691,20 @@ body{
 
   /* ───────── 이벤트 ───────── */
   function bind() {
+    /* 📚 작업실 교육 카드: 모두 펼치기/접기 · 펼친 카드 기억 */
+    document.addEventListener('click', (ev) => {
+      const kbBtn = ev.target.closest('[data-kb-toggle]');
+      if (!kbBtn) return;
+      const openThem = kbBtn.dataset.kbToggle !== 'close';
+      $$('#taskKbWrap .kb-card').forEach((d) => { d.open = openThem; kbOpen[d.dataset.kbid] = openThem; });
+      kbSyncToggleBtn();
+    });
+    document.addEventListener('toggle', (ev) => {
+      const d = ev.target;
+      if (!d || !d.classList || !d.classList.contains('kb-card')) return;
+      kbOpen[d.dataset.kbid] = !!d.open;
+      kbSyncToggleBtn();
+    }, true);
     document.addEventListener('click', (ev) => {
       const tabBtn = ev.target.closest('.tab');
       if (tabBtn) {

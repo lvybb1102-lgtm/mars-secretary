@@ -28,7 +28,8 @@
 - 앱을 열면 `./knowledge_base.json`을 자동으로 불러와 지침 목록에 **「📚 통합 지침서 v2.0 (자동 탑재)」**로 넣습니다. 수동으로 `.md`를 올리지 않아도 바로 적용됩니다(기존 `.md`·`.txt` 수동 불러오기·직접 쓰기·편집·내보내기는 그대로 유지).
 - 구조: `{ title, version, updated_at, source, public_safe, sessions: [{ id, date, kind, title, score?, text }] }` — `sessions`에 항목을 추가하고 `version`·`updated_at`만 올리면 다음 실행부터 자동 반영됩니다(설정 화면에 **버전 · 수정일 · 지식 건수 · 글자 수** 표시).
 - 탑재 내용 4건: ① 11-27 핵심 업무 지침(수우전산·잉크원) ② 니케 핵심 업무·보고 지침(3단계 보고, 큐 6단계, 서치 5단계, 초3 교육자료 6단계, 부연설명·비용 공개, 로컬 4인방 노드 원칙) ③ 로컬 4인방 교육 1회차 일반 지식 ④ 2회차 일반 지식. **민감정보(키·계좌·사업자번호·개인/가족 정보·거래처 민감정보) 0건**만 담았습니다.
-- `sw.js`(캐시 `mars-secretary-v8`)는 `knowledge_base.json`을 **네트워크 우선(`cache: 'no-store'`)**으로 받아, 매일 새벽 02:00 교육 루틴이 요약을 추가·푸시하면 다음 실행에 자동으로 최신 버전을 읽습니다. 오프라인·`file://`에서는 이전에 저장된 자동 탑재 지침을 그대로 씁니다.
+- `sw.js`(캐시 `mars-secretary-v9`)는 `knowledge_base.json`을 **네트워크 우선(`cache: 'no-store'`)**으로 받아, 매일 새벽 02:00 교육 루틴이 요약을 추가·푸시하면 다음 실행에 자동으로 최신 버전을 읽습니다. 오프라인·`file://`에서는 이전에 저장된 자동 탑재 지침을 그대로 씁니다.
+- **작업실 상단 카드(v9 · 2026-12-21)**: `작업실` 탭 맨 위에 **📚 교육 · 통합 지침서** 카드가 `knowledge_base.json`의 `version`·`updated_at`·`sessions`를 그대로 읽어 자동으로 그려집니다(하드코딩 없음). 교육 회차 카드(`kind: edu`)를 먼저 최신순으로, 핵심 지침 카드를 뒤에 두고, 카드를 탭하면(`details/summary`) 요약 본문이 펼쳐집니다. `upcoming: { label, at }`(선택)이 있으면 **⏰ 다음 회차 예정** 줄을 보여 주고, 그 날짜의 교육이 `sessions`에 들어오거나 시각이 지나면 자동으로 숨습니다. 기존 업무 카드·필터·`localStorage` 데이터는 그대로 보존됩니다.
 
 ## 🆓 무료 AI — Groq · OpenRouter `:free` (v8 · 2026-12-21)
 
@@ -51,8 +52,8 @@
 |---|---|
 | `index.html` | 앱 전체(HTML·CSS·JS 단일 파일) |
 | `manifest.webmanifest` | 홈 화면 아이콘·앱 이름·standalone 설정 |
-| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v8` |
-| `knowledge_base.json` | 📚 통합 지침서 v2 (자동 탑재 · `{version, updated_at, sessions}` · 민감정보 0건) |
+| `sw.js` | 오프라인 백업용 서비스 워커(네트워크 우선) · 현재 캐시 `mars-secretary-v9` |
+| `knowledge_base.json` | 📚 통합 지침서 v2 (자동 탑재 · `{version, updated_at, upcoming?, sessions}` · 민감정보 0건) |
 | `assets/office-map.jpg` | 🗺️ 클레이 3D 오피스 맵 일러스트(1,200×960 · 약 180KB) |
 | `icon-192.png` · `icon-512.png` · `icon-maskable-512.png` · `apple-touch-icon.png` | 왕관 아이콘 |
 

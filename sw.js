@@ -1,7 +1,8 @@
 /* 마르스 비서실 — 오프라인 백업용 서비스 워커 (네트워크 우선, 실패 시 캐시)
    v8: 통합 지침서 v2(knowledge_base.json) 자동 탑재 · 무료 AI(Groq/OpenRouter) · 캐시 갱신
+   v9: 작업실 상단 📚 교육·통합 지침서 보기 카드 추가 · 캐시 갱신
    knowledge_base.json은 항상 네트워크 우선(no-store)으로 받아 새벽 02:00 교육 추가분이 바로 반영되게 한다. */
-const CACHE = 'mars-secretary-v8';
+const CACHE = 'mars-secretary-v9';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './knowledge_base.json', './icon-192.png', './icon-512.png', './assets/office-map.jpg'];
 
 self.addEventListener('install', (e) => {
