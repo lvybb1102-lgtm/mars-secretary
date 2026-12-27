@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 저장소 루트(../knowledge_base.json 제공용)
 OUT = "/workspace/downloads"
 PORT = 8765
 
@@ -36,7 +36,7 @@ def serve():
 
 def main():
     httpd = serve()
-    url = f"http://127.0.0.1:{PORT}/index.html"
+    url = f"http://127.0.0.1:{PORT}/jarvis-hud/index.html"
     results = {"url": url, "errors": [], "checks": []}
     ok = True
 
@@ -145,7 +145,7 @@ def run(url, results, check):
 
         # 가짜 키 → 실제 엔드포인트 호출 경로·오류 안내 확인 (비용 0)
         k = browser.new_context(viewport={"width": 1280, "height": 860}, device_scale_factor=1, locale="ko-KR")
-        k.add_init_script("try{localStorage.setItem('marshud_gemini_key_v1','AIzaTEST-not-a-real-key-0123456789');}catch(e){}")
+        k.add_init_script("try{localStorage.setItem('marshud_gemini_key_v1','fake-gemini-key-for-test-0000');}catch(e){}")
         kp = k.new_page()
         kp.on("pageerror", lambda e: results["errors"].append("key-pageerror:" + str(e)))
         calls = []

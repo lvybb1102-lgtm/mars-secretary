@@ -12,6 +12,8 @@
   /* ───────────────────────── 저장소 ───────────────────────── */
   const LS = {
     key: 'marshud_gemini_key_v1',
+    elKey: 'marshud_elevenlabs_key_v1',
+    elVoices: 'marshud_el_voices_v1',
     cfg: 'marshud_cfg_v1',
     hist: 'marshud_history_v1'
   };
@@ -22,20 +24,44 @@
   };
 
   const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
+  const EL_API = 'https://api.elevenlabs.io/v1';
   const CHAIN = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
   const OTHER_KEY_SOURCES = [
     { k: 'ink1fs_gemini_key_v1', name: '필드 스튜디오' },
     { k: 'mars_secretary_mobile_gemini_v1', name: '마르스 비서실' }
   ];
 
+  /* Gemini TTS 공식 prebuilt 성우 8종 (기본 Orus 유지) */
+  const GEMINI_VOICES = [
+    { id: 'Orus', label: '중저음 남성', desc: '기본 · 차분하고 안정감 있는 중저음 남성' },
+    { id: 'Charon', label: '차분한 남성', desc: '정보 전달에 어울리는 담담한 남성' },
+    { id: 'Fenrir', label: '힘찬 남성', desc: '에너지 있고 또렷한 남성' },
+    { id: 'Puck', label: '밝은 남성', desc: '경쾌하고 친근한 남성' },
+    { id: 'Kore', label: '단정한 여성', desc: '또렷하고 단정한 여성' },
+    { id: 'Aoede', label: '부드러운 여성', desc: '산들바람처럼 부드러운 여성' },
+    { id: 'Zephyr', label: '산뜻한 여성', desc: '맑고 경쾌한 여성' },
+    { id: 'Leda', label: '따뜻한 여성', desc: '포근하고 다정한 여성' }
+  ];
+  const PREVIEW_TEXT = '마르스 님, 안녕하십니까. 오늘 하루도 제가 곁에서 돕겠습니다.';
+  const EL_MODELS = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_v3'];
+
   const cfg = Object.assign(
-    { model: 'auto', tts: 'on', voice: '', rate: 1 },
+    { model: 'auto', tts: 'on', voice: '', rate: 1,
+      ttsEngine: 'gemini', geminiVoice: 'Orus',
+      elVoiceId: '', elVoiceName: '', elModel: 'eleven_multilingual_v2',
+      obOn: true, obExtra: '', obExtraName: '' },
     safeJSON(store.get(LS.cfg), {})
   );
+  if (!/^(gemini|elevenlabs|browser)$/.test(cfg.ttsEngine || '')) cfg.ttsEngine = 'gemini';
+  if (!GEMINI_VOICES.some((v) => v.id === cfg.geminiVoice)) cfg.geminiVoice = 'Orus';
+  if (EL_MODELS.indexOf(cfg.elModel) < 0) cfg.elModel = 'eleven_multilingual_v2';
+  if (typeof cfg.obOn !== 'boolean') cfg.obOn = true;
+  if (typeof cfg.obExtra !== 'string') cfg.obExtra = '';
   function safeJSON(s, d) { try { const v = JSON.parse(s); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
   function saveCfg() { store.set(LS.cfg, JSON.stringify(cfg)); }
 
   const apiKey = () => (store.get(LS.key) || '').trim();
+  const elApiKey = () => (store.get(LS.elKey) || '').trim();
 
   /* ───────────────────────── 페르소나 ───────────────────────── */
   const SYSTEM = [
@@ -52,6 +78,255 @@
     '```',
     '6. 잡담에는 짧고 위트 있게 답한다. 존댓말을 쓴다.'
   ].join('\n');
+
+  /* ───────────────────────── 오픈북 (knowledge_base.json) ─────────────────────────
+     · 같은 저장소의 ../knowledge_base.json 을 페이지가 열릴 때마다 새로 읽는다.
+     · 매 요청에는 핵심 지침 전체 + 최신 교육 요약 + 교육 회차 목록 + 추가 지침을 정해진 길이 안에서만 넣는다. */
+  const OPENBOOK = { kb: null, status: 'loading', source: '', fetchedAt: 0, error: '' };
+  const OB_LIMITS = { core: 5200, latestEdu: 1400, eduIndex: 900, extra: 2800, total: 10500 };
+  const OB_EXTRA_MAX = 20000;
+
+  function clip(s, max) {
+    const t = String(s || '').trim();
+    const m = Math.max(1, Number(max) || 1);
+    if (t.length <= m) return t;
+    if (m <= 2) return t.slice(0, m);
+    return t.slice(0, m - 1).replace(/\s+\S*$/, '') + '…';
+  }
+
+  /* 긴 교육 본문은 '###' 소제목 단위로 앞부분만 남겨 요약한다 */
+  function summarizeSession(text, maxChars) {
+    const t = String(text || '').trim();
+    if (t.length <= maxChars) return t;
+    const parts = t.split(/\n(?=#{2,3} )/).filter(Boolean);
+    if (parts.length <= 1) return clip(t, maxChars);
+    const per = Math.max(90, Math.floor(maxChars / parts.length) - 2);
+    return parts.map((p) => clip(p, per)).join('\n');
+  }
+
+  function normalizeKb(raw) {
+    const kb = raw && typeof raw === 'object' ? raw : {};
+    const sessions = Array.isArray(kb.sessions) ? kb.sessions.filter((s) => s && typeof s.text === 'string').map((s) => ({
+      id: String(s.id || ''), date: String(s.date || ''), kind: String(s.kind || 'note'),
+      title: String(s.title || ''), text: String(s.text || '')
+    })) : [];
+    if (!sessions.length) throw new Error('지침서에 세션이 없습니다');
+    return {
+      title: String(kb.title || '통합 지침서'),
+      version: String(kb.version || '?'),
+      updated_at: String(kb.updated_at || ''),
+      upcoming: kb.upcoming && typeof kb.upcoming === 'object' ? kb.upcoming : null,
+      sessions
+    };
+  }
+
+  function obCounts() {
+    const ses = OPENBOOK.kb ? OPENBOOK.kb.sessions : [];
+    return {
+      version: OPENBOOK.kb ? OPENBOOK.kb.version : '',
+      updated: OPENBOOK.kb ? OPENBOOK.kb.updated_at : '',
+      core: ses.filter((s) => s.kind === 'core').length,
+      edu: ses.filter((s) => s.kind === 'edu').length,
+      total: ses.length
+    };
+  }
+
+  function buildObContext() {
+    const kb = OPENBOOK.kb;
+    if (!kb) return { text: '', injected: 0, parts: null };
+    const core = kb.sessions.filter((s) => s.kind === 'core');
+    const edu = kb.sessions.filter((s) => s.kind === 'edu');
+    const latestEdu = edu.length ? edu[edu.length - 1] : null;
+
+    let coreText = '';
+    core.forEach((s) => {
+      const head = '◆ ' + s.title + '\n';
+      const remain = OB_LIMITS.core - coreText.length - (coreText ? 2 : 0);
+      if (remain < head.length + 120) return;
+      coreText += (coreText ? '\n\n' : '') + head + clip(s.text, remain - head.length);
+    });
+
+    const eduSummary = latestEdu ? ('◆ ' + latestEdu.title + '\n' + summarizeSession(latestEdu.text, OB_LIMITS.latestEdu)) : '';
+    const eduIndex = clip(edu.map((s, i) => (i + 1) + '. [' + s.date + '] ' + s.title).join('\n'), OB_LIMITS.eduIndex);
+    const extra = clip(cfg.obExtra || '', OB_LIMITS.extra);
+
+    let text = '[오픈북 지침서 · ' + kb.title + ' ' + kb.version + (kb.updated_at ? ' · ' + kb.updated_at + ' 기준' : '') + ']\n' +
+      '아래는 마르스 님이 승인한 공개 지침서다. 사실·업무 원칙·용어는 아래를 우선 따른다. 지침서에 없는 거래처·금액·일정은 지어내지 않는다.\n' +
+      '지침서의 호칭 "대장님"은 이 음성 화면에서 "마르스 님"으로 바꿔 말하고, 답변 형식(짧은 3문장·목록 금지·코드블록 금지)은 이 화면의 규칙을 따른다.\n\n' +
+      '[1. 핵심 지침]\n' + coreText;
+    if (eduSummary) text += '\n\n[2. 최신 교육 요약 — ' + edu.length + '회차 중 마지막]\n' + eduSummary;
+    if (eduIndex) text += '\n\n[3. 교육 회차 목록 (' + edu.length + '회차)]\n' + eduIndex;
+    if (extra) text += '\n\n[4. 마르스 님 추가 지침 — 오픈북보다 우선]\n' + extra;
+
+    return { text, injected: text.length, parts: { coreText, eduSummary, eduIndexText: eduIndex, extra, coreCount: core.length, eduCount: edu.length, latestEdu } };
+  }
+
+  /* 매 요청에 넣는 최종 시스템 프롬프트 (페르소나 + 오픈북 + 추가 지침) */
+  function buildSystem() {
+    let s = SYSTEM;
+    const extra = clip(cfg.obExtra || '', OB_LIMITS.extra);
+    if (cfg.obOn !== false && OPENBOOK.kb) {
+      s += '\n\n' + buildObContext().text;
+    } else if (extra) {
+      s += '\n\n[4. 마르스 님 추가 지침 — 오픈북은 꺼짐]\n' + extra;
+    }
+    return s;
+  }
+
+  async function loadOpenBook(manual) {
+    OPENBOOK.status = 'loading';
+    syncObBadge();
+    let kb = null, source = '';
+    try {
+      const res = await fetch('../knowledge_base.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      kb = normalizeKb(await res.json());
+      source = '저장소';
+    } catch (e) {
+      OPENBOOK.error = (e && e.message) ? e.message : String(e);
+      const fb = window.__MARS_KB_FALLBACK;
+      if (fb) { try { kb = normalizeKb(fb); source = '내장 사본'; } catch (e2) {} }
+    }
+    if (kb) {
+      OPENBOOK.kb = kb; OPENBOOK.status = 'ok'; OPENBOOK.source = source; OPENBOOK.fetchedAt = Date.now(); OPENBOOK.error = '';
+    } else {
+      OPENBOOK.status = 'error';
+    }
+    syncObBadge();
+    renderObTab();
+    if (!el.obModal.hidden) renderOpenBookModal();
+    if (manual) {
+      if (kb) toast('오픈북 ' + kb.version + '을 새로 읽었습니다.');
+      else toast('오픈북을 불러오지 못했습니다. ' + (OPENBOOK.error || '인터넷 연결을 확인해 주세요.'), 'warn');
+    }
+    return OPENBOOK.status === 'ok';
+  }
+
+  function syncObBadge() {
+    if (!el.obBadge) return;
+    el.obBadge.classList.remove('ok', 'warn', 'off');
+    let text = '오픈북 불러오는 중…';
+    if (OPENBOOK.status === 'ok') {
+      const c = obCounts();
+      if (cfg.obOn === false) {
+        text = '오픈북 ' + c.version + ' · 꺼짐';
+        el.obBadge.classList.add('off');
+      } else {
+        text = '오픈북 ' + c.version + ' · 교육 ' + c.edu + '회차 반영' + (OPENBOOK.source === '내장 사본' ? ' · 내장' : '');
+        el.obBadge.classList.add('ok');
+      }
+    } else if (OPENBOOK.status === 'error') {
+      text = '오픈북 연결 안 됨';
+      el.obBadge.classList.add('warn');
+    }
+    el.obBadgeText.textContent = text;
+    el.obBadge.title = '오픈북 지침서 보기 — 누르면 자비스가 지금 읽는 내용을 엽니다';
+  }
+
+  function renderObTab() {
+    if (!el.obTabStatus) return;
+    const c = obCounts();
+    if (OPENBOOK.status === 'ok') {
+      el.obTabStatus.textContent = 'v' + c.version.replace(/^v/i, '') + ' · 교육 ' + c.edu + '회차';
+      el.obTabDesc.textContent = OPENBOOK.kb.title + ' · ' + (c.updated || '날짜 없음') + ' 기준 · ' + (OPENBOOK.source === '내장 사본' ? '단독 파일 내장 사본' : '같은 저장소 ../knowledge_base.json') + ' · 핵심 ' + c.core + '건 / 전체 ' + c.total + '건';
+    } else if (OPENBOOK.status === 'error') {
+      el.obTabStatus.textContent = '연결 안 됨';
+      el.obTabDesc.textContent = '불러오지 못했습니다. ' + (OPENBOOK.error || '') + ' — 지침서 새로고침을 눌러 다시 시도해 주세요.';
+    } else {
+      el.obTabStatus.textContent = '불러오는 중…';
+    }
+    el.obToggle.checked = cfg.obOn !== false;
+    if (OPENBOOK.status === 'ok') {
+      const on = cfg.obOn !== false;
+      const extraLen = Math.min((cfg.obExtra || '').length, OB_LIMITS.extra);
+      const ctx = buildObContext();
+      el.obInjectInfo.textContent = on ? ('지금 요청에 들어가는 양 · ' + ctx.injected.toLocaleString('ko-KR') + '자') : ('오픈북 꺼짐 · 추가 지침 ' + extraLen.toLocaleString('ko-KR') + '자만 들어감');
+    } else {
+      el.obInjectInfo.textContent = '지침서를 기다리는 중…';
+    }
+    updateExtraInfo();
+  }
+
+  function updateExtraInfo() {
+    if (!el.obExtraInfo) return;
+    const len = (cfg.obExtra || '').length;
+    el.obExtraInfo.textContent = '저장됨 · ' + len.toLocaleString('ko-KR') + '자' +
+      (len > OB_LIMITS.extra ? (' (요청엔 앞 ' + OB_LIMITS.extra.toLocaleString('ko-KR') + '자까지)') : '') +
+      (cfg.obExtraName ? ' · ' + cfg.obExtraName : '');
+    el.obExtraInfo.className = 'test-result' + (len > OB_LIMITS.extra ? ' warn-text' : '');
+  }
+
+  function renderOpenBookModal() {
+    const body = el.obBody;
+    body.innerHTML = '';
+    const add = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      body.appendChild(n);
+      return n;
+    };
+
+    if (OPENBOOK.status !== 'ok' || !OPENBOOK.kb) {
+      add('p', 'ob-empty', OPENBOOK.status === 'loading' ? '오픈북을 불러오는 중입니다…' : '오픈북을 불러오지 못했습니다. ' + (OPENBOOK.error || '인터넷 연결을 확인해 주세요.'));
+      el.obFootInfo.textContent = OPENBOOK.status === 'loading' ? '불러오는 중…' : '연결 실패';
+      return;
+    }
+
+    const kb = OPENBOOK.kb;
+    const c = obCounts();
+    const ctx = buildObContext();
+    const on = cfg.obOn !== false;
+
+    add('div', 'ob-head-line', kb.title + ' · ' + kb.version + (kb.updated_at ? ' · ' + kb.updated_at + ' 기준' : ''));
+    const stats = add('div', 'ob-stats');
+    const pill = (t, cls) => {
+      const s = document.createElement('span');
+      s.className = 'ob-pill' + (cls ? ' ' + cls : '');
+      s.textContent = t;
+      stats.appendChild(s);
+    };
+    pill('핵심 지침 ' + c.core + '건');
+    pill('교육 ' + c.edu + '회차');
+    pill('출처 ' + (OPENBOOK.source || '저장소'));
+    pill(on ? ('지금 주입 ' + ctx.injected.toLocaleString('ko-KR') + '자') : '지금은 꺼짐', on ? 'ok' : 'off');
+
+    if (!on) add('p', 'note', '오픈북이 꺼져 있어 지금은 지침서가 요청에 들어가지 않습니다. [오픈북 설정]에서 켤 수 있습니다. 아래는 켰을 때 들어갈 내용입니다.');
+    if (OPENBOOK.source === '내장 사본') add('p', 'note', '지금은 저장소에서 직접 읽지 못해(로컬 파일로 열림 등) 단독 HTML에 내장된 최신 사본을 쓰고 있습니다.');
+
+    const details = (open, title, text) => {
+      const d = document.createElement('details');
+      d.className = 'ob-sec';
+      if (open) d.open = true;
+      const s = document.createElement('summary');
+      s.textContent = title;
+      d.appendChild(s);
+      const pre = document.createElement('pre');
+      pre.className = 'ob-pre';
+      pre.textContent = text || '(내용 없음)';
+      d.appendChild(pre);
+      body.appendChild(d);
+      return d;
+    };
+    const p = ctx.parts;
+    details(true, '1. 핵심 지침 (' + p.coreCount + '건 · 지침서 원문)', p.coreText);
+    if (p.eduSummary) details(true, '2. 최신 교육 요약 — ' + (p.latestEdu ? p.latestEdu.title : ''), p.eduSummary);
+    if (p.eduIndexText) details(false, '3. 교육 회차 목록 (' + c.edu + '회차)', p.eduIndexText);
+    const extraLen = (cfg.obExtra || '').length;
+    details(true, '4. 마르스 님 추가 지침 ' + (extraLen ? '(' + extraLen.toLocaleString('ko-KR') + '자 중 앞 ' + Math.min(extraLen, OB_LIMITS.extra).toLocaleString('ko-KR') + '자 주입)' : '(없음)'),
+      p.extra || '추가 지침이 없습니다. [오픈북 설정]에서 직접 입력하거나 .md/.txt 파일을 올릴 수 있습니다.');
+    if (kb.upcoming && kb.upcoming.label) add('p', 'ob-upcoming', '다음 일정 · ' + kb.upcoming.label + (kb.upcoming.at ? ' (' + kb.upcoming.at + ')' : ''));
+
+    const totalChars = kb.sessions.reduce((n, s) => n + s.text.length, 0);
+    el.obFootInfo.textContent = '전체 지침서 ' + totalChars.toLocaleString('ko-KR') + '자 중 ' + ctx.injected.toLocaleString('ko-KR') + '자 주입 · ' + c.total + '개 문서';
+  }
+
+  function openObModal() {
+    el.obModal.hidden = false;
+    renderOpenBookModal();
+    setTimeout(() => { try { $('#btnCloseOb').focus(); } catch (e) {} }, 40);
+  }
+  function closeObModal() { el.obModal.hidden = true; }
 
   /* ───────────────────────── 아이콘(SVG) ───────────────────────── */
   const SVG = (body, sw) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.7) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
@@ -76,7 +351,12 @@
     coreWave: $('#coreWave'),
     metaClock: $('#metaClock'),
     metaModel: $('#metaModel'),
+    metaVoice: $('#metaVoice'),
     metaKey: $('#metaKey'),
+    obBadge: $('#obBadge'),
+    obBadgeText: $('#obBadgeText'),
+    ttsBadge: $('#ttsBadge'),
+    ttsBadgeText: $('#ttsBadgeText'),
     subtitleBody: $('#subtitleBody'),
     subMeta: $('#subMeta'),
     typingFlag: $('#typingFlag'),
@@ -92,6 +372,7 @@
     planEmpty: $('#planEmpty'),
     planCount: $('#planCount'),
     settings: $('#settings'),
+    settingsBody: $('#settingsBody'),
     apiInput: $('#apiKey'),
     modelSel: $('#modelSel'),
     ttsSel: $('#ttsSel'),
@@ -101,6 +382,33 @@
     testResult: $('#testResult'),
     foundKey: $('#foundKey'),
     foundName: $('#foundName'),
+    /* 음성 · 성우 */
+    ttsEngine: $('#ttsEngine'),
+    engineHint: $('#engineHint'),
+    geminiBox: $('#geminiBox'),
+    elevenBox: $('#elevenBox'),
+    browserBox: $('#browserBox'),
+    geminiVoices: $('#geminiVoices'),
+    geminiVoiceNow: $('#geminiVoiceNow'),
+    geminiPreviewResult: $('#geminiPreviewResult'),
+    elKeyInput: $('#elKey'),
+    elVoiceSel: $('#elVoiceSel'),
+    elVoiceId: $('#elVoiceId'),
+    elModelSel: $('#elModelSel'),
+    elVoiceNow: $('#elVoiceNow'),
+    elListResult: $('#elListResult'),
+    elTestResult: $('#elTestResult'),
+    /* 오픈북 */
+    obTabStatus: $('#obTabStatus'),
+    obTabDesc: $('#obTabDesc'),
+    obToggle: $('#obToggle'),
+    obInjectInfo: $('#obInjectInfo'),
+    obExtra: $('#obExtra'),
+    obExtraInfo: $('#obExtraInfo'),
+    obFile: $('#obFile'),
+    obModal: $('#obModal'),
+    obBody: $('#obBody'),
+    obFootInfo: $('#obFootInfo'),
     toast: $('#toast'),
     subText: null
   };
@@ -590,23 +898,49 @@
     return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
   }
 
-  async function fetchJarvisAudio(text) {
-    const key = apiKey();
+  function friendlyTtsError(status, msg) {
+    const s = String(msg || '');
+    if (/API_KEY_INVALID|API key not valid/i.test(s)) return 'Gemini API 키가 유효하지 않습니다.';
+    if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(s)) return 'Gemini TTS 한도를 넘었습니다(429).';
+    if (status === 403) return '이 키에 Gemini TTS 권한이 없습니다(403).';
+    if (status === 404) return 'Gemini TTS 모델을 찾지 못했습니다(404).';
+    if (status === 0) return '네트워크에 연결하지 못했습니다.';
+    return 'Gemini TTS 오류(' + status + ')';
+  }
+
+  /* Gemini TTS — 성우(voiceName)는 GEMINI_VOICES 중 하나. 실패하면 Error를 던진다 */
+  async function fetchGeminiTTS(text, voiceName, keyOverride) {
+    const key = keyOverride || apiKey();
     if (!key) return null;
     const clean = cleanForSpeech(text).slice(0, 450);
     if (!clean) return null;
-    const res = await fetch(API + 'gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: clean }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Orus' } } }
-        }
-      })
-    });
-    if (!res.ok) return null;
+    const voice = GEMINI_VOICES.some((v) => v.id === voiceName) ? voiceName : 'Orus';
+    let res;
+    try {
+      res = await fetch(API + 'gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: clean }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+          }
+        })
+      });
+    } catch (e) {
+      const err = new Error(friendlyTtsError(0, ''));
+      err.status = 0;
+      throw err;
+    }
+    if (!res.ok) {
+      let msg = '';
+      try { const j = await res.json(); msg = (j && j.error && j.error.message) || ''; } catch (e) {}
+      const err = new Error(friendlyTtsError(res.status, msg));
+      err.status = res.status;
+      err.raw = msg;
+      throw err;
+    }
     const j = await res.json();
     const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
     for (const p of parts) {
@@ -617,7 +951,81 @@
         return pcmToWavUrl(p.inlineData.data, rate);
       }
     }
-    return null;
+    throw new Error('Gemini TTS 응답에 오디오가 없습니다.');
+  }
+
+  /* ── ElevenLabs (키는 이 브라우저 localStorage에만) ── */
+  function elevenFriendlyError(status, j, raw) {
+    let detail = '';
+    if (j) {
+      if (typeof j.detail === 'string') detail = j.detail;
+      else if (j.detail && typeof j.detail === 'object') detail = String(j.detail.message || j.detail.status || '');
+      else if (j.error && j.error.message) detail = String(j.error.message);
+      else if (j.message) detail = String(j.message);
+    }
+    detail = detail || String(raw || '').slice(0, 160);
+    if (status === 401 || /invalid_api_key|invalid api key|missing api key/i.test(detail)) return 'ElevenLabs 키가 올바르지 않습니다. 키를 다시 확인해 주세요.';
+    if (status === 429 || /quota|credit|exceeded/i.test(detail)) return 'ElevenLabs 크레딧이 부족하거나 한도를 넘었습니다. 크레딧을 확인해 주세요.';
+    if (status === 404 || /voice_not_found|not found/i.test(detail)) return 'ElevenLabs Voice ID를 찾지 못했습니다. 목록에서 다시 골라 주세요.';
+    if (status === 422) return 'ElevenLabs 요청 오류(422): ' + clip(detail, 70);
+    return 'ElevenLabs 오류(' + status + '): ' + clip(detail, 90);
+  }
+
+  async function elevenListVoices(keyInput) {
+    const key = String(keyInput || elApiKey() || '').trim();
+    if (!key) throw new Error('ElevenLabs API 키를 먼저 입력해 주세요.');
+    let res;
+    try {
+      res = await fetch(EL_API + '/voices', { headers: { 'xi-api-key': key } });
+    } catch (e) {
+      throw new Error('ElevenLabs 서버에 연결하지 못했습니다. 네트워크 또는 CORS 차단일 수 있습니다.');
+    }
+    const raw = await res.text();
+    let j = null; try { j = JSON.parse(raw); } catch (e) {}
+    if (!res.ok) {
+      const err = new Error(elevenFriendlyError(res.status, j, raw));
+      err.status = res.status;
+      throw err;
+    }
+    const list = (j && Array.isArray(j.voices) ? j.voices : []).map((v) => ({
+      id: String(v.voice_id || v.id || ''), name: String(v.name || '이름 없음'), category: String(v.category || '')
+    })).filter((v) => v.id);
+    if (!list.length) throw new Error('계정에 표시되는 목소리가 없습니다. ElevenLabs에서 Voice를 먼저 만들어 주세요.');
+    return list;
+  }
+
+  async function elevenTTS(text, opts) {
+    const o = opts || {};
+    const key = String(o.key || elApiKey() || '').trim();
+    const voiceId = String(o.voiceId || cfg.elVoiceId || '').trim();
+    const modelId = o.model || cfg.elModel || 'eleven_multilingual_v2';
+    if (!key) throw new Error('ElevenLabs API 키가 없습니다.');
+    if (!voiceId) throw new Error('ElevenLabs Voice ID가 없습니다.');
+    const clean = cleanForSpeech(text).slice(0, 2500);
+    if (!clean) throw new Error('읽을 문장이 없습니다.');
+    let res;
+    try {
+      res = await fetch(EL_API + '/text-to-speech/' + encodeURIComponent(voiceId) + '?output_format=mp3_44100_128', {
+        method: 'POST',
+        headers: { 'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+        body: JSON.stringify({
+          text: clean, model_id: modelId,
+          voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0.0, use_speaker_boost: true }
+        })
+      });
+    } catch (e) {
+      throw new Error('ElevenLabs 서버에 연결하지 못했습니다(네트워크·CORS 차단 가능).');
+    }
+    if (!res.ok) {
+      const raw = await res.text();
+      let j = null; try { j = JSON.parse(raw); } catch (e) {}
+      const err = new Error(elevenFriendlyError(res.status, j, raw));
+      err.status = res.status;
+      throw err;
+    }
+    const blob = await res.blob();
+    if (!blob || blob.size < 200) throw new Error('ElevenLabs 응답이 비어 있습니다.');
+    return URL.createObjectURL(blob);
   }
 
   function stopSpeak(silent) {
@@ -653,6 +1061,41 @@
     return out;
   }
 
+  /* 같은 안내를 반복해 띄우지 않도록, 직전 폴백 안내만 기억한다 */
+  let elFallbackNoted = '';
+  function noteFallback(msg) {
+    if (elFallbackNoted === msg) return;
+    elFallbackNoted = msg;
+    toast(msg, 'warn');
+  }
+
+  /* activeAudio 로 URL(mp3·wav)을 재생. 끝까지 들으면 true, 실패·중단이면 false */
+  function playAudio(url, mySeq, onDone) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (mySeq !== tts.seq) { resolve(false); return; }
+        if (ok) {
+          tts.speaking = false;
+          if (state === 'speaking') setState('idle');
+          if (onDone) onDone();
+        }
+        resolve(ok);
+      };
+      activeAudioUrl = url;
+      activeAudio.volume = 1;
+      activeAudio.src = url;
+      activeAudio.playbackRate = Math.max(0.7, Math.min(1.4, Number(cfg.rate) || 1));
+      activeAudio.onended = () => done(true);
+      activeAudio.onerror = () => done(false);
+      let p = null;
+      try { p = activeAudio.play(); } catch (e) { done(false); return; }
+      if (p && p.catch) p.catch(() => done(false));
+    });
+  }
+
   async function speak(text, onDone) {
     if (cfg.tts === 'off') { if (onDone) onDone(); return; }
     const chunks = chunkText(text);
@@ -662,34 +1105,44 @@
     const mySeq = ++tts.seq;
     tts.speaking = true;
     if (state !== 'thinking') setState('speaking');
+    const alive = () => mySeq === tts.seq;
+    const engine = cfg.ttsEngine || 'gemini';
 
-    if (apiKey()) {
-      try {
-        const wavUrl = await fetchJarvisAudio(text);
-        if (mySeq !== tts.seq) { if (wavUrl) URL.revokeObjectURL(wavUrl); return; }
-        if (wavUrl) {
-          activeAudioUrl = wavUrl;
-          activeAudio.volume = 1;
-          activeAudio.src = wavUrl;
-          activeAudio.playbackRate = Math.max(0.7, Math.min(1.4, Number(cfg.rate) || 1));
-          activeAudio.onended = () => {
-            if (mySeq !== tts.seq) return;
-            tts.speaking = false;
-            if (state === 'speaking') setState('idle');
-            if (onDone) onDone();
-          };
-          activeAudio.onerror = () => {
-            if (mySeq !== tts.seq) return;
-            tts.speaking = false;
-            if (state === 'speaking') setState('idle');
-            if (onDone) onDone();
-          };
-          await activeAudio.play();
-          return;
+    /* 1) ElevenLabs — 키와 Voice ID가 있고 엔진이 ElevenLabs일 때 */
+    if (engine === 'elevenlabs') {
+      if (elApiKey() && cfg.elVoiceId) {
+        try {
+          const url = await elevenTTS(text, {});
+          if (!alive()) { URL.revokeObjectURL(url); return; }
+          if (await playAudio(url, mySeq, onDone)) return;
+          if (!alive()) return;
+          noteFallback('ElevenLabs 음성을 재생하지 못해 다음 음성으로 대신 읽습니다.');
+        } catch (e) {
+          if (!alive()) return;
+          noteFallback('ElevenLabs 실패 — ' + ((e && e.message) || e) + ' · Gemini/브라우저 음성으로 대신 읽습니다.');
         }
-      } catch (e) {}
+      } else {
+        noteFallback('ElevenLabs 키 또는 Voice ID가 없어 Gemini/브라우저 음성으로 대신 읽습니다.');
+      }
+      if (!alive()) return;
     }
 
+    /* 2) Gemini TTS — 엔진이 Gemini(또는 ElevenLabs 폴백)이고 키가 있을 때 */
+    if (engine !== 'browser' && apiKey()) {
+      try {
+        const wavUrl = await fetchGeminiTTS(text, cfg.geminiVoice || 'Orus');
+        if (!alive()) { if (wavUrl) URL.revokeObjectURL(wavUrl); return; }
+        if (wavUrl) {
+          if (await playAudio(wavUrl, mySeq, onDone)) return;
+          if (!alive()) return;
+        }
+      } catch (e) {
+        if (!alive()) return;
+        if (engine === 'gemini') noteFallback('Gemini TTS 실패 — ' + ((e && e.message) || e) + ' · 브라우저 음성으로 대신 읽습니다.');
+      }
+    }
+
+    /* 3) 브라우저 기본 음성 (speechSynthesis) */
     if (!window.speechSynthesis) {
       tts.speaking = false;
       if (state === 'speaking') setState('idle');
@@ -846,7 +1299,7 @@
     return 'Gemini 호출 실패(' + status + '): ' + s.slice(0, 150);
   }
 
-  async function callModel(model, contents, maxTokens, keyOverride) {
+  async function callModel(model, contents, maxTokens, keyOverride, systemOverride) {
     const key = keyOverride || apiKey();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 45000);
@@ -857,7 +1310,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: contents,
-          systemInstruction: { parts: [{ text: SYSTEM }] },
+          systemInstruction: { parts: [{ text: systemOverride || buildSystem() }] },
           generationConfig: { temperature: 0.85, maxOutputTokens: maxTokens || 1024, topP: 0.95 }
         }),
         signal: ctrl.signal
@@ -1317,13 +1770,27 @@
   });
 
   /* ───────────────────────── 설정 ───────────────────────── */
-  function openSettings() { popModal(true); }
-  function popModal(open) {
+  let settingsTab = 'basic';
+  function openSettings(tab) { popModal(true, tab || 'basic'); }
+  function popModal(open, tab) {
     el.settings.hidden = !open;
     if (open) {
+      switchSetTab(tab || 'basic');
       fillSettings();
-      setTimeout(() => el.apiInput.focus(), 60);
+      if ((tab || 'basic') === 'basic') setTimeout(() => el.apiInput.focus(), 60);
     }
+  }
+  function switchSetTab(tab) {
+    settingsTab = tab;
+    $$('.set-tab', el.settings).forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('.tab-panel', el.settings).forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+    const clr = $('#btnClearKey');
+    if (clr) clr.hidden = tab !== 'basic';
+    el.settingsBody.scrollTop = 0;
   }
 
   function fillSettings() {
@@ -1334,7 +1801,261 @@
     el.rateVal.textContent = Number(cfg.rate || 1).toFixed(2) + '×';
     fillVoices();
     detectOtherKey();
+    /* 음성 · 성우 */
+    el.elKeyInput.value = elApiKey();
+    el.elModelSel.value = cfg.elModel || 'eleven_multilingual_v2';
+    el.elVoiceId.value = cfg.elVoiceId || '';
+    renderGeminiVoices();
+    loadStoredElVoices();
+    syncEngineUI();
+    /* 오픈북 */
+    el.obExtra.value = cfg.obExtra || '';
+    el.obToggle.checked = cfg.obOn !== false;
+    renderObTab();
   }
+
+  /* ── 성우(음성) UI ── */
+  function renderGeminiVoices() {
+    const box = el.geminiVoices;
+    if (!box) return;
+    box.innerHTML = '';
+    const cur = cfg.geminiVoice || 'Orus';
+    GEMINI_VOICES.forEach((v) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'voice-chip' + (v.id === cur ? ' active' : '');
+      b.dataset.voice = v.id;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', v.id === cur ? 'true' : 'false');
+      const n = document.createElement('b'); n.textContent = v.id;
+      const s = document.createElement('span'); s.textContent = v.label + (v.id === 'Orus' ? ' · 기본' : '');
+      b.appendChild(n); b.appendChild(s);
+      b.title = v.desc;
+      b.addEventListener('click', () => {
+        cfg.geminiVoice = v.id;
+        saveCfg();
+        renderGeminiVoices();
+        syncEngineUI();
+        syncTtsBadge();
+        setResult(el.geminiPreviewResult, v.id + ' (' + v.label + ') 선택됨 · 미리듣기를 눌러 확인해 보세요.', '');
+      });
+      box.appendChild(b);
+    });
+    const curV = GEMINI_VOICES.find((v) => v.id === cur) || GEMINI_VOICES[0];
+    el.geminiVoiceNow.textContent = curV.id + ' · ' + curV.label;
+  }
+
+  function syncEngineUI() {
+    const engine = cfg.ttsEngine || 'gemini';
+    $$('.seg-btn', el.ttsEngine).forEach((b) => {
+      const on = b.dataset.engine === engine;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    [['gemini', el.geminiBox], ['elevenlabs', el.elevenBox], ['browser', el.browserBox]].forEach(([id, box]) => {
+      if (box) box.classList.toggle('engine-active', id === engine);
+    });
+    const hints = {
+      gemini: 'Gemini TTS 성우로 읽습니다. Google AI Studio 키가 필요합니다.',
+      elevenlabs: 'ElevenLabs 목소리로 읽습니다. 키·Voice ID가 없거나 실패하면 Gemini → 브라우저 음성 순서로 대신 읽습니다.',
+      browser: '브라우저에 설치된 한국어 음성으로 읽습니다. 무료입니다.'
+    };
+    el.engineHint.textContent = hints[engine] || hints.gemini;
+    syncElNow();
+  }
+
+  function syncElNow() {
+    if (!el.elVoiceNow) return;
+    const ok = !!elApiKey() && !!cfg.elVoiceId;
+    const nm = cfg.elVoiceName || (cfg.elVoiceId ? clip(cfg.elVoiceId, 10) : '');
+    el.elVoiceNow.textContent = ok ? ('연결됨 · ' + nm) : '미연결';
+    el.elVoiceNow.className = 'tag' + (ok ? ' gold' : '');
+  }
+
+  function ttsEngineLabel() {
+    const e = cfg.ttsEngine || 'gemini';
+    if (e === 'elevenlabs') {
+      if (elApiKey() && cfg.elVoiceId) return 'ElevenLabs · ' + (cfg.elVoiceName || 'Voice');
+      return 'ElevenLabs · 설정 필요';
+    }
+    if (e === 'browser') return '브라우저 기본 음성';
+    return 'Gemini · ' + (cfg.geminiVoice || 'Orus');
+  }
+
+  function syncTtsBadge() {
+    const label = ttsEngineLabel();
+    if (el.ttsBadgeText) el.ttsBadgeText.textContent = '음성 · ' + label;
+    if (el.ttsBadge) el.ttsBadge.title = '음성·성우 설정 열기 — ' + label + ' (' + rateLabel() + ')';
+    if (el.metaVoice) {
+      const e = cfg.ttsEngine || 'gemini';
+      el.metaVoice.textContent = (e === 'gemini' ? (cfg.geminiVoice || 'Orus') : e === 'elevenlabs' ? 'ELEVENLABS' : 'BROWSER').toUpperCase();
+    }
+  }
+  function rateLabel() { return Number(cfg.rate || 1).toFixed(2) + '×'; }
+
+  function storedElVoices() {
+    const v = safeJSON(store.get(LS.elVoices), []);
+    return Array.isArray(v) ? v.filter((x) => x && x.id) : [];
+  }
+  function renderElVoices(list) {
+    const sel = el.elVoiceSel;
+    sel.innerHTML = '';
+    const ph = document.createElement('option');
+    ph.value = '';
+    ph.textContent = list.length ? ('— 목소리 선택 (' + list.length + ') —') : '— 목록을 불러와 주세요 —';
+    sel.appendChild(ph);
+    list.forEach((v) => {
+      const o = document.createElement('option');
+      o.value = v.id;
+      o.textContent = v.name + (v.category ? ' · ' + v.category : '') + (/mars/i.test(v.name) ? ' ★ 복제' : '');
+      sel.appendChild(o);
+    });
+    sel.value = list.some((v) => v.id === cfg.elVoiceId) ? cfg.elVoiceId : '';
+  }
+  function loadStoredElVoices() {
+    const list = storedElVoices();
+    if (list.length) {
+      renderElVoices(list);
+      const cur = list.find((v) => v.id === cfg.elVoiceId);
+      if (cur && !cfg.elVoiceName) { cfg.elVoiceName = cur.name; saveCfg(); }
+    } else {
+      renderElVoices([]);
+    }
+    syncElNow();
+  }
+
+  function applyElVoice(id, name) {
+    cfg.elVoiceId = String(id || '').trim();
+    cfg.elVoiceName = String(name || '');
+    saveCfg();
+    if (el.elVoiceId) el.elVoiceId.value = cfg.elVoiceId;
+    elFallbackNoted = '';
+    syncElNow();
+    syncTtsBadge();
+  }
+
+  function setResult(target, msg, cls) {
+    if (!target) return;
+    target.textContent = msg;
+    target.className = 'test-result' + (cls ? ' ' + cls : '');
+  }
+
+  /* 미리듣기·테스트는 클릭 직후라 재생 허용을 먼저 풀어 둔다 */
+  function browserPreview() {
+    if (!window.speechSynthesis) return false;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(PREVIEW_TEXT);
+      u.lang = 'ko-KR';
+      const bv = pickVoice();
+      if (bv) u.voice = bv;
+      u.rate = Math.max(0.7, Math.min(1.4, Number(el.rateSel.value) || 1));
+      u.pitch = 0.9;
+      speechSynthesis.speak(u);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function previewGeminiVoice() {
+    const v = GEMINI_VOICES.find((x) => x.id === cfg.geminiVoice) || GEMINI_VOICES[0];
+    const key = (el.apiInput.value || '').trim() || apiKey();
+    if (!key) {
+      setResult(el.geminiPreviewResult, 'Gemini 키가 필요합니다. [기본 · 키] 탭에서 Google AI Studio 키를 넣어 주세요.', 'err');
+      return;
+    }
+    unlockTTS();
+    stopSpeak(true);
+    setResult(el.geminiPreviewResult, '미리듣기 만드는 중… · ' + v.id + ' (' + v.label + ')', '');
+    try {
+      const t0 = performance.now();
+      const url = await fetchGeminiTTS(PREVIEW_TEXT, v.id, key);
+      if (!url) throw new Error('오디오가 비어 있습니다.');
+      if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} }
+      activeAudioUrl = url;
+      activeAudio.volume = 1;
+      activeAudio.src = url;
+      activeAudio.playbackRate = Math.max(0.7, Math.min(1.4, Number(el.rateSel.value) || 1));
+      activeAudio.onended = () => setResult(el.geminiPreviewResult, '미리듣기 끝 · ' + v.id + ' (' + v.label + ')', 'ok');
+      activeAudio.onerror = () => setResult(el.geminiPreviewResult, '오디오 재생 오류 · 다른 성우로 다시 시도해 주세요.', 'err');
+      await activeAudio.play();
+      setResult(el.geminiPreviewResult, '재생 중 · ' + v.id + ' (' + v.label + ') · ' + Math.round(performance.now() - t0) + 'ms', 'ok');
+    } catch (e) {
+      setResult(el.geminiPreviewResult, ((e && e.message) || e) + ' — 브라우저 음성으로 대신 읽어 드립니다.', 'err');
+      browserPreview();
+    }
+  }
+
+  async function loadElVoices() {
+    const key = (el.elKeyInput.value || '').trim();
+    if (!key) { setResult(el.elListResult, 'ElevenLabs API 키를 먼저 입력해 주세요.', 'err'); return; }
+    unlockTTS();
+    setResult(el.elListResult, '목소리 목록 불러오는 중…', '');
+    const btn = $('#btnElVoices');
+    btn.disabled = true;
+    try {
+      const list = await elevenListVoices(key);
+      store.set(LS.elKey, key);
+      store.set(LS.elVoices, JSON.stringify(list));
+      renderElVoices(list);
+      const mars = list.find((v) => /mars/i.test(v.name));
+      if (mars) {
+        el.elVoiceSel.value = mars.id;
+        applyElVoice(mars.id, mars.name);
+        setResult(el.elListResult, list.length + '개 불러옴 · ' + mars.name + ' 자동 선택', 'ok');
+        toast('ElevenLabs 목소리 ' + list.length + '개를 불러와 ' + mars.name + '를 선택했습니다.');
+      } else {
+        setResult(el.elListResult, list.length + '개 불러왔습니다. 목록에서 사용할 목소리를 골라 주세요.', 'ok');
+        toast('ElevenLabs 목소리 ' + list.length + '개를 불러왔습니다.');
+      }
+    } catch (e) {
+      setResult(el.elListResult, (e && e.message) || String(e), 'err');
+      toast((e && e.message) || '목소리 목록을 불러오지 못했습니다.', 'warn');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function testElevenLabs() {
+    const key = (el.elKeyInput.value || '').trim() || elApiKey();
+    const voiceId = (el.elVoiceId.value || '').trim() || cfg.elVoiceId;
+    if (!key) { setResult(el.elTestResult, 'ElevenLabs API 키를 먼저 입력해 주세요.', 'err'); return; }
+    if (!voiceId) { setResult(el.elTestResult, 'Voice ID가 없습니다. 목록을 불러와 Mars를 골라 주세요.', 'err'); return; }
+    unlockTTS();
+    stopSpeak(true);
+    setResult(el.elTestResult, '테스트 음성 만드는 중…', '');
+    try {
+      const t0 = performance.now();
+      const url = await elevenTTS(PREVIEW_TEXT, { key: key, voiceId: voiceId, model: el.elModelSel.value || cfg.elModel });
+      store.set(LS.elKey, key);
+      if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} }
+      activeAudioUrl = url;
+      activeAudio.volume = 1;
+      activeAudio.src = url;
+      activeAudio.onended = () => setResult(el.elTestResult, '테스트 듣기 끝 · ' + Math.round(performance.now() - t0) + 'ms', 'ok');
+      activeAudio.onerror = () => setResult(el.elTestResult, '받은 오디오를 재생하지 못했습니다.', 'err');
+      await activeAudio.play();
+      setResult(el.elTestResult, '재생 중 · ElevenLabs · ' + Math.round(performance.now() - t0) + 'ms', 'ok');
+      elFallbackNoted = '';
+    } catch (e) {
+      setResult(el.elTestResult, ((e && e.message) || e) + ' — 답할 때는 Gemini/브라우저 음성으로 대신 읽습니다.', 'err');
+      toast((e && e.message) || 'ElevenLabs 테스트에 실패했습니다.', 'warn');
+    }
+  }
+
+  function saveExtraGuide() {
+    let raw = el.obExtra.value || '';
+    if (raw.length > OB_EXTRA_MAX) {
+      raw = raw.slice(0, OB_EXTRA_MAX);
+      el.obExtra.value = raw;
+      toast('추가 지침은 ' + OB_EXTRA_MAX.toLocaleString('ko-KR') + '자까지만 저장합니다. 뒤쪽은 잘렸습니다.', 'warn');
+    }
+    if (raw !== (cfg.obExtra || '')) { cfg.obExtra = raw; saveCfg(); }
+    updateExtraInfo();
+    renderObTab();
+    if (!el.obModal.hidden) renderOpenBookModal();
+  }
+
+  let extraTimer = 0;
 
   function fillVoices() {
     const list = koVoices();
@@ -1385,14 +2106,34 @@
       return;
     }
     if (v) store.set(LS.key, v); else store.del(LS.key);
+
+    /* ElevenLabs 키도 이 브라우저에만 */
+    const ek = (el.elKeyInput.value || '').trim();
+    const hadElKey = elApiKey();
+    if (ek) store.set(LS.elKey, ek); else store.del(LS.elKey);
+    if (ek !== hadElKey) elFallbackNoted = '';
+
     cfg.model = el.modelSel.value;
     cfg.tts = el.ttsSel.value;
     cfg.voice = el.voiceSel.value;
     cfg.rate = Number(el.rateSel.value) || 1;
+    cfg.elModel = el.elModelSel.value || 'eleven_multilingual_v2';
+    const vid = (el.elVoiceId.value || '').trim();
+    if (vid !== cfg.elVoiceId) {
+      cfg.elVoiceId = vid;
+      const hit = storedElVoices().find((x) => x.id === vid);
+      cfg.elVoiceName = hit ? hit.name : '';
+      elFallbackNoted = '';
+    }
+    cfg.obOn = !!el.obToggle.checked;
+    saveExtraGuide();
     saveCfg();
     syncKeyUI();
+    syncTtsBadge();
+    syncObBadge();
     popModal(false);
-    toast(v ? '저장했습니다. 이제 실제 AI가 답합니다.' : '키를 지웠습니다. 맛보기 모드로 동작합니다.');
+    if (v) toast('저장했습니다. 이제 실제 AI가 답합니다.');
+    else toast('저장했습니다. Gemini 키가 없어 맛보기 모드로 동작합니다.');
   });
 
   $('#btnClearKey').addEventListener('click', () => {
@@ -1409,12 +2150,13 @@
     const probe = [{ role: 'user', parts: [{ text: '연결 확인. "연결됨"이라고만 답해.' }] }];
     const t0 = performance.now();
     try {
-      const out = await callModel(modelChain()[0], probe, 64, v);
+      /* 연결 테스트는 오픈북을 빼고 페르소나만 보내 토큰을 아낀다 */
+      const out = await callModel(modelChain()[0], probe, 64, v, SYSTEM);
       setTest('연결 OK · ' + out.model + ' · ' + Math.round(performance.now() - t0) + 'ms', 'ok');
     } catch (e) {
       let ok = null, altErr = e;
       for (const m of modelChain().slice(1)) {
-        try { ok = await callModel(m, probe, 64, v); break; } catch (e2) { altErr = e2; }
+        try { ok = await callModel(m, probe, 64, v, SYSTEM); break; } catch (e2) { altErr = e2; }
       }
       if (ok) setTest('연결 OK · ' + ok.model + ' (기본 모델 대체)', 'ok');
       else setTest(altErr.message || '연결 실패', 'err');
@@ -1427,11 +2169,121 @@
   }
 
   el.rateSel.addEventListener('input', () => { el.rateVal.textContent = Number(el.rateSel.value).toFixed(2) + '×'; });
+  el.rateSel.addEventListener('change', () => { cfg.rate = Number(el.rateSel.value) || 1; saveCfg(); syncTtsBadge(); });
   el.modelSel.addEventListener('change', () => {});
   el.ttsSel.addEventListener('change', () => {});
 
-  $('#btnSettings').addEventListener('click', openSettings);
-  $('#btnBannerOpen').addEventListener('click', openSettings);
+  /* 설정 탭 */
+  $$('.set-tab', el.settings).forEach((b) => b.addEventListener('click', () => switchSetTab(b.dataset.tab)));
+
+  /* TTS 엔진 선택 */
+  $$('.seg-btn', el.ttsEngine).forEach((b) => b.addEventListener('click', () => {
+    cfg.ttsEngine = b.dataset.engine;
+    saveCfg();
+    elFallbackNoted = '';
+    syncEngineUI();
+    syncTtsBadge();
+    toast('음성 엔진: ' + ({ gemini: 'Gemini TTS', elevenlabs: 'ElevenLabs', browser: '브라우저 기본 음성' }[cfg.ttsEngine] || cfg.ttsEngine));
+  }));
+
+  /* ElevenLabs 키 보기 / 지우기 / 목록 / 테스트 */
+  $('#btnToggleElKey').addEventListener('click', (e) => {
+    const isPw = el.elKeyInput.type === 'password';
+    el.elKeyInput.type = isPw ? 'text' : 'password';
+    e.currentTarget.textContent = isPw ? '숨기기' : '보기';
+  });
+  $('#btnClearElKey').addEventListener('click', () => {
+    store.del(LS.elKey);
+    el.elKeyInput.value = '';
+    elFallbackNoted = '';
+    syncElNow();
+    syncTtsBadge();
+    setResult(el.elListResult, 'ElevenLabs 키를 지웠습니다.', '');
+    toast('ElevenLabs 키를 지웠습니다.');
+  });
+  $('#btnElVoices').addEventListener('click', loadElVoices);
+  $('#btnElTest').addEventListener('click', testElevenLabs);
+  el.elVoiceSel.addEventListener('change', () => {
+    const v = storedElVoices().find((x) => x.id === el.elVoiceSel.value);
+    if (v) {
+      applyElVoice(v.id, v.name);
+      setResult(el.elTestResult, v.name + ' 선택됨 · 테스트 듣기로 확인해 보세요.', '');
+    }
+  });
+  el.elVoiceId.addEventListener('input', () => {
+    const vid = (el.elVoiceId.value || '').trim();
+    const hit = storedElVoices().find((x) => x.id === vid);
+    cfg.elVoiceId = vid;
+    cfg.elVoiceName = hit ? hit.name : '';
+    saveCfg();
+    el.elVoiceSel.value = hit ? hit.id : '';
+    elFallbackNoted = '';
+    syncElNow();
+    syncTtsBadge();
+  });
+  el.elModelSel.addEventListener('change', () => {
+    cfg.elModel = el.elModelSel.value || 'eleven_multilingual_v2';
+    saveCfg();
+  });
+  $('#btnGeminiPreview').addEventListener('click', previewGeminiVoice);
+
+  /* 오픈북 */
+  el.obToggle.addEventListener('change', () => {
+    cfg.obOn = !!el.obToggle.checked;
+    saveCfg();
+    syncObBadge();
+    renderObTab();
+    if (!el.obModal.hidden) renderOpenBookModal();
+    toast(cfg.obOn ? '오픈북 지침서를 켰습니다.' : '오픈북 지침서를 껐습니다. 추가 지침만 들어갑니다.');
+  });
+  el.obExtra.addEventListener('input', () => {
+    updateExtraInfo();
+    clearTimeout(extraTimer);
+    extraTimer = setTimeout(saveExtraGuide, 400);
+  });
+  el.obExtra.addEventListener('blur', () => { clearTimeout(extraTimer); saveExtraGuide(); });
+  $('#btnObExtraClear').addEventListener('click', () => {
+    el.obExtra.value = '';
+    cfg.obExtra = '';
+    cfg.obExtraName = '';
+    saveCfg();
+    updateExtraInfo();
+    renderObTab();
+    if (!el.obModal.hidden) renderOpenBookModal();
+    toast('추가 지침을 지웠습니다.');
+  });
+  $('#btnObUpload').addEventListener('click', () => { el.obFile.value = ''; el.obFile.click(); });
+  el.obFile.addEventListener('change', async () => {
+    const f = el.obFile.files && el.obFile.files[0];
+    if (!f) return;
+    try {
+      let text = await f.text();
+      let cut = false;
+      if (text.length > OB_EXTRA_MAX) { text = text.slice(0, OB_EXTRA_MAX); cut = true; }
+      el.obExtra.value = text;
+      cfg.obExtra = text;
+      cfg.obExtraName = f.name;
+      saveCfg();
+      updateExtraInfo();
+      renderObTab();
+      if (!el.obModal.hidden) renderOpenBookModal();
+      toast(f.name + ' 을(를) 불러왔습니다' + (cut ? ' (' + OB_EXTRA_MAX.toLocaleString('ko-KR') + '자에서 잘림)' : '') + '.');
+    } catch (e) {
+      toast('파일을 읽지 못했습니다.', 'warn');
+    }
+  });
+  $('#btnObView').addEventListener('click', openObModal);
+  $('#btnObReload2').addEventListener('click', () => loadOpenBook(true));
+  $('#btnObReload').addEventListener('click', () => loadOpenBook(true));
+  $('#btnCloseOb').addEventListener('click', closeObModal);
+  $('#btnCloseOb2').addEventListener('click', closeObModal);
+  el.obModal.addEventListener('click', (e) => { if (e.target === el.obModal) closeObModal(); });
+  $('#btnObSettings').addEventListener('click', () => { closeObModal(); openSettings('openbook'); });
+  el.obBadge.addEventListener('click', openObModal);
+  el.ttsBadge.addEventListener('click', () => openSettings('voice'));
+
+  $('#btnSettings').addEventListener('click', () => openSettings('basic'));
+  $('#btnBannerOpen').addEventListener('click', () => openSettings('basic'));
   $('#btnCloseSettings').addEventListener('click', () => popModal(false));
   $('#btnCloseSettings2').addEventListener('click', () => popModal(false));
   el.settings.addEventListener('click', (e) => { if (e.target === el.settings) popModal(false); });
@@ -1496,6 +2348,7 @@
   /* 단축키 */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (!el.obModal.hidden) { closeObModal(); return; }
       if (!el.settings.hidden) { popModal(false); return; }
       if (recOn) { stopListening(false); return; }
     }
@@ -1517,6 +2370,11 @@
   renderPresets();
   syncKeyUI();
   syncMute();
+  syncTtsBadge();
+  renderGeminiVoices();
+  syncObBadge();
+  renderObTab();
+  loadOpenBook(false);
   tickClock();
   setInterval(tickClock, 1000);
   resize();
@@ -1543,5 +2401,21 @@
   }
 
   /* 디버그용(콘솔 확인) */
-  window.__marsHud = { get state() { return state; }, setState, apiKeyPresent: apiKey, cfg, PRESETS };
+  window.__marsHud = {
+    get state() { return state; },
+    setState, apiKeyPresent: apiKey, cfg, PRESETS,
+    GEMINI_VOICES,
+    openSettings,
+    ttsEngineLabel,
+    buildSystem, buildObContext,
+    get elKeyPresent() { return !!elApiKey(); },
+    get openbook() {
+      return {
+        status: OPENBOOK.status, source: OPENBOOK.source, error: OPENBOOK.error,
+        version: OPENBOOK.kb ? OPENBOOK.kb.version : '', updated: OPENBOOK.kb ? OPENBOOK.kb.updated_at : '',
+        core: obCounts().core, edu: obCounts().edu, total: obCounts().total
+      };
+    },
+    reloadOpenBook() { return loadOpenBook(false); }
+  };
 })();

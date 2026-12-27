@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#050b14" />
 <meta name="color-scheme" content="dark" />
 <title>마르스 자비스 HUD · 수우전산 개인비서</title>
-<meta name="description" content="마르스 님을 위한 자비스 원형 HUD — 음성 대화, Gemini 연동, 단계별 실행 계획 패널." />
+<meta name="description" content="마르스 님을 위한 자비스 원형 HUD — 음성 대화, Gemini 연동, 성우 선택, ElevenLabs 목소리, 오픈북 지침서, 단계별 실행 계획 패널." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23050b14' stroke='%2300e5ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%23ffc65c' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%2300e5ff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="style.css" />
 </head>
@@ -29,11 +29,20 @@
     <button class="icon-btn" id="btnMute" type="button" aria-pressed="false" title="음성 읽기 켜기 / 끄기" aria-label="음성 읽기 켜기 / 끄기">
       <span id="muteIco" aria-hidden="true"></span>
     </button>
-    <button class="icon-btn" id="btnSettings" type="button" title="설정 · API 키 · 목소리" aria-label="설정 열기">
+    <button class="icon-btn" id="btnSettings" type="button" title="설정 · API 키 · 성우 · 오픈북" aria-label="설정 열기">
       <span aria-hidden="true">⚙</span>
     </button>
   </div>
 </header>
+
+<div class="statusbar" aria-label="연결 상태">
+  <button type="button" class="st-chip" id="obBadge" title="오픈북 지침서 보기 — 누르면 자비스가 지금 읽는 내용을 엽니다">
+    <i class="st-dot" aria-hidden="true"></i><span id="obBadgeText">오픈북 불러오는 중…</span>
+  </button>
+  <button type="button" class="st-chip" id="ttsBadge" title="음성·성우 설정 열기">
+    <i class="st-dot gold" aria-hidden="true"></i><span id="ttsBadgeText">음성 · Gemini · Orus</span>
+  </button>
+</div>
 
 <main class="stage">
 
@@ -49,7 +58,7 @@
         <span class="meta-line">LINK <b id="metaModel">3.6 FLASH</b></span>
       </div>
       <div class="hud-meta meta-r">
-        <span class="meta-line">VOICE <b>KO-KR</b></span>
+        <span class="meta-line">VOICE <b id="metaVoice">ORUS</b></span>
         <span class="meta-line">KEY <b id="metaKey">OFF</b></span>
       </div>
 
@@ -140,64 +149,189 @@
       <button class="icon-btn" id="btnCloseSettings" type="button" aria-label="설정 닫기">✕</button>
     </header>
 
-    <div class="modal-body">
-      <label class="field">
-        <span>Google AI Studio API 키</span>
-        <span class="input-row">
-          <input id="apiKey" type="password" placeholder="AIza… 또는 AQ.… 로 시작하는 키" autocomplete="off" spellcheck="false" />
-          <button type="button" class="mini" id="btnToggleKey">보기</button>
-        </span>
-      </label>
+    <nav class="set-tabs" role="tablist" aria-label="설정 구분">
+      <button type="button" class="set-tab active" id="tabBasic" data-tab="basic" role="tab" aria-selected="true">기본 · 키</button>
+      <button type="button" class="set-tab" id="tabVoice" data-tab="voice" role="tab" aria-selected="false">음성 · 성우</button>
+      <button type="button" class="set-tab" id="tabOpenbook" data-tab="openbook" role="tab" aria-selected="false">오픈북</button>
+    </nav>
 
-      <div class="found-key" id="foundKey" hidden>
-        <p>같은 주소의 <b id="foundName">다른 앱</b>에 저장된 키를 찾았습니다. 그대로 가져올 수 있습니다.</p>
-        <button type="button" class="mini" id="btnImportKey">키 가져오기</button>
+    <div class="modal-body" id="settingsBody">
+
+      <!-- ── 기본 · 키 ── -->
+      <div class="tab-panel" data-panel="basic">
+        <label class="field">
+          <span>Google AI Studio API 키</span>
+          <span class="input-row">
+            <input id="apiKey" type="password" placeholder="AIza… 또는 AQ.… 로 시작하는 키" autocomplete="off" spellcheck="false" />
+            <button type="button" class="mini" id="btnToggleKey">보기</button>
+          </span>
+        </label>
+
+        <div class="found-key" id="foundKey" hidden>
+          <p>같은 주소의 <b id="foundName">다른 앱</b>에 저장된 키를 찾았습니다. 그대로 가져올 수 있습니다.</p>
+          <button type="button" class="mini" id="btnImportKey">키 가져오기</button>
+        </div>
+
+        <p class="note">
+          키는 <b>이 브라우저(localStorage)</b>에만 저장되고 서버로 보내지 않습니다. 코드·저장소에는 키가 들어가지 않습니다.
+          무료 키는 분당 요청 수 제한이 있으니 잦은 호출은 피하세요.
+        </p>
+
+        <div class="grid2">
+          <label class="field">
+            <span>모델</span>
+            <select id="modelSel">
+              <option value="auto">자동 (3.6 → 3.8 → 3.5 → latest)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+              <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+              <option value="gemini-flash-latest">gemini-flash-latest</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>응답 읽기</span>
+            <select id="ttsSel">
+              <option value="on">켜짐 (TTS)</option>
+              <option value="off">꺼짐 (자막만)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="test-row">
+          <button type="button" class="mini" id="btnTest">연결 테스트</button>
+          <span class="test-result" id="testResult">키를 저장하면 실제 Gemini가 답합니다.</span>
+        </div>
       </div>
 
-      <p class="note">
-        키는 <b>이 브라우저(localStorage)</b>에만 저장되고 서버로 보내지 않습니다. 코드·저장소에는 키가 들어가지 않습니다.
-        무료 키는 분당 요청 수 제한이 있으니 잦은 호출은 피하세요.
-      </p>
+      <!-- ── 음성 · 성우 ── -->
+      <div class="tab-panel" data-panel="voice" hidden>
+        <div class="field">
+          <span>TTS 엔진 — 목소리를 만드는 방식</span>
+          <div class="seg" id="ttsEngine" role="radiogroup" aria-label="TTS 엔진">
+            <button type="button" class="seg-btn" data-engine="gemini" role="radio" aria-checked="true">Gemini TTS</button>
+            <button type="button" class="seg-btn" data-engine="elevenlabs" role="radio" aria-checked="false">ElevenLabs</button>
+            <button type="button" class="seg-btn" data-engine="browser" role="radio" aria-checked="false">브라우저 음성</button>
+          </div>
+          <p class="hintline" id="engineHint">Gemini TTS 성우로 읽습니다. Google AI Studio 키가 필요합니다.</p>
+        </div>
 
-      <div class="grid2">
-        <label class="field">
-          <span>모델</span>
-          <select id="modelSel">
-            <option value="auto">자동 (3.6 → 3.8 → 3.5 → latest)</option>
-            <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-            <option value="gemini-flash-latest">gemini-flash-latest</option>
-            <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
-          </select>
+        <section class="engine-box engine-active" id="geminiBox" data-engine-box="gemini" aria-label="Gemini TTS 성우">
+          <div class="engine-head">
+            <b>Gemini TTS 성우</b>
+            <span class="tag" id="geminiVoiceNow">Orus · 중저음 남성</span>
+          </div>
+          <div class="voice-chips" id="geminiVoices" role="radiogroup" aria-label="Gemini 성우 선택"></div>
+          <div class="test-row">
+            <button type="button" class="mini" id="btnGeminiPreview">▶ 목소리 미리듣기</button>
+            <span class="test-result" id="geminiPreviewResult">짧은 한국어 한 줄로 들어 봅니다.</span>
+          </div>
+        </section>
+
+        <section class="engine-box" id="elevenBox" data-engine-box="elevenlabs" aria-label="ElevenLabs 목소리">
+          <div class="engine-head">
+            <b>ElevenLabs 목소리 <span class="tag gold">복제 Mars</span></b>
+            <span class="tag" id="elVoiceNow">미연결</span>
+          </div>
+          <label class="field">
+            <span>ElevenLabs API Key <b>이 브라우저에만 저장</b></span>
+            <span class="input-row">
+              <input id="elKey" type="password" placeholder="ElevenLabs 대시보드에서 복사한 키" autocomplete="off" spellcheck="false" />
+              <button type="button" class="mini" id="btnToggleElKey">보기</button>
+            </span>
+          </label>
+          <div class="test-row">
+            <button type="button" class="mini" id="btnElVoices">내 목소리 목록 불러오기</button>
+            <button type="button" class="mini danger" id="btnClearElKey">키 지우기</button>
+            <span class="test-result" id="elListResult">키를 넣고 목록을 불러오면 복제한 Mars 목소리를 고를 수 있습니다.</span>
+          </div>
+          <div class="grid2">
+            <label class="field">
+              <span>불러온 목소리</span>
+              <select id="elVoiceSel"><option value="">— 목록을 불러와 주세요 —</option></select>
+            </label>
+            <label class="field">
+              <span>모델</span>
+              <select id="elModelSel">
+                <option value="eleven_multilingual_v2">eleven_multilingual_v2 (기본 · 다국어)</option>
+                <option value="eleven_flash_v2_5">eleven_flash_v2_5 (빠름 · 저렴)</option>
+                <option value="eleven_turbo_v2_5">eleven_turbo_v2_5 (빠름)</option>
+                <option value="eleven_v3">eleven_v3 (표현력)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Voice ID <b>목록에서 고르면 자동 입력</b></span>
+            <input id="elVoiceId" type="text" placeholder="목록에서 고르거나 Voice ID를 붙여넣으세요" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="test-row">
+            <button type="button" class="mini" id="btnElTest">▶ ElevenLabs 테스트 듣기</button>
+            <span class="test-result" id="elTestResult">실패하면 Gemini 성우 → 브라우저 음성으로 대신 읽습니다.</span>
+          </div>
+          <p class="note">
+            키는 <b>이 브라우저(localStorage)</b>에만 저장되고 저장소에는 들어가지 않습니다.
+            복제해 둔 <b>Mars</b> 목소리는 ElevenLabs 계정에 있어야 목록에 보입니다.
+            네트워크나 CORS가 막히면 읽기 쉬운 안내를 띄우고 자동으로 다른 음성으로 넘어갑니다.
+          </p>
+        </section>
+
+        <section class="engine-box" id="browserBox" data-engine-box="browser" aria-label="브라우저 기본 음성">
+          <div class="engine-head">
+            <b>브라우저 기본 음성</b>
+            <span class="tag">무료 · 오프라인</span>
+          </div>
+          <label class="field">
+            <span>목소리 (ko-KR)</span>
+            <select id="voiceSel"><option value="">브라우저 기본 한국어</option></select>
+          </label>
+        </section>
+
+        <label class="field range-field">
+          <span>말 속도 <b id="rateVal">1.00×</b></span>
+          <input id="rateSel" type="range" min="0.7" max="1.4" step="0.05" value="1" />
         </label>
-        <label class="field">
-          <span>응답 읽기</span>
-          <select id="ttsSel">
-            <option value="on">켜짐 (TTS)</option>
-            <option value="off">꺼짐 (자막만)</option>
-          </select>
-        </label>
+        <p class="hintline">성우·엔진·모델 선택은 누르는 즉시 이 브라우저에 저장됩니다. ElevenLabs 키는 [저장]을 누르면 저장됩니다.</p>
       </div>
 
-      <label class="field">
-        <span>목소리 (ko-KR)</span>
-        <select id="voiceSel"><option value="">브라우저 기본 한국어</option></select>
-      </label>
+      <!-- ── 오픈북 ── -->
+      <div class="tab-panel" data-panel="openbook" hidden>
+        <section class="engine-box engine-active" id="obBox" aria-label="오픈북 지침서">
+          <div class="engine-head">
+            <b>오픈북 지침서</b>
+            <span class="tag" id="obTabStatus">불러오는 중…</span>
+          </div>
+          <p class="ob-desc" id="obTabDesc">같은 저장소의 knowledge_base.json을 페이지가 열릴 때마다 새로 읽습니다.</p>
+          <label class="switch">
+            <input type="checkbox" id="obToggle" checked />
+            <span>자비스에게 오픈북 지침서 읽히기 (기본 켜짐)</span>
+          </label>
+          <div class="test-row">
+            <button type="button" class="mini" id="btnObView">오픈북 내용 보기</button>
+            <button type="button" class="mini" id="btnObReload2">지침서 새로고침</button>
+            <span class="test-result" id="obInjectInfo">…</span>
+          </div>
+        </section>
 
-      <label class="field range-field">
-        <span>말 속도 <b id="rateVal">1.00×</b></span>
-        <input id="rateSel" type="range" min="0.7" max="1.4" step="0.05" value="1" />
-      </label>
-
-      <div class="test-row">
-        <button type="button" class="mini" id="btnTest">연결 테스트</button>
-        <span class="test-result" id="testResult">키를 저장하면 실제 Gemini가 답합니다.</span>
+        <label class="field">
+          <span>마르스 님 추가 지침 <b>직접 입력 · .md/.txt 업로드</b></span>
+          <textarea id="obExtra" rows="6" placeholder="예: 답은 항상 결론부터 세 문장으로. 이 지침은 오픈북과 함께 매 요청에 들어갑니다."></textarea>
+        </label>
+        <div class="test-row">
+          <button type="button" class="mini" id="btnObUpload">.md / .txt 불러오기</button>
+          <input type="file" id="obFile" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden />
+          <button type="button" class="mini danger" id="btnObExtraClear">추가 지침 지우기</button>
+          <span class="test-result" id="obExtraInfo">저장됨 · 0자</span>
+        </div>
+        <p class="note">
+          매 요청에 들어가는 양은 <b>오픈북 약 9,000자 이내</b>(핵심 지침 전체 + 최신 교육 요약 + 회차 목록)와
+          <b>추가 지침 2,800자 이내</b>로 제한합니다. 길면 앞부분을 살리고 뒤를 줄여 넣습니다.
+          추가 지침 전문은 이 브라우저에 최대 20,000자까지 저장됩니다(저장소에는 올라가지 않습니다).
+        </p>
       </div>
     </div>
 
     <footer class="modal-foot">
-      <button type="button" class="mini danger" id="btnClearKey">키 삭제</button>
+      <button type="button" class="mini danger" id="btnClearKey">Gemini 키 삭제</button>
       <span class="spacer"></span>
       <button type="button" class="btn" id="btnCloseSettings2">닫기</button>
       <button type="button" class="btn primary" id="btnSave">저장</button>
@@ -205,8 +339,25 @@
   </div>
 </div>
 
+<div class="modal" id="obModal" hidden>
+  <div class="modal-card ob-modal-card" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <header class="modal-head">
+      <h2 id="obTitle">오픈북 · 자비스가 읽는 지침서</h2>
+      <button class="icon-btn" id="btnCloseOb" type="button" aria-label="오픈북 닫기">✕</button>
+    </header>
+    <div class="modal-body" id="obBody"></div>
+    <footer class="modal-foot">
+      <span class="test-result" id="obFootInfo">…</span>
+      <span class="spacer"></span>
+      <button type="button" class="mini" id="btnObReload">새로고침</button>
+      <button type="button" class="mini" id="btnObSettings">오픈북 설정</button>
+      <button type="button" class="btn" id="btnCloseOb2">닫기</button>
+    </footer>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=20261128g"></script>
+<script src="app.js?v=20261227a"></script>
 </body>
 </html>

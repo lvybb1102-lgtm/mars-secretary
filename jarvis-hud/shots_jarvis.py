@@ -7,7 +7,7 @@ import os
 import socketserver
 import threading
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 저장소 루트(../knowledge_base.json 제공용)
 OUT = "/workspace/downloads"
 PORT = 8781
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/workspace/.pw-browsers")
@@ -18,7 +18,7 @@ http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
 socketserver.TCPServer.allow_reuse_address = True
 httpd = socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT))
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{PORT}/index.html"
+url = f"http://127.0.0.1:{PORT}/jarvis-hud/index.html"
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--no-sandbox"])
