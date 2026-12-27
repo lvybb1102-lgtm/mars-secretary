@@ -227,14 +227,20 @@ def desktop_suite(browser, mocks, httpd):
     cls20 = page.get_attribute("#geminiPreviewResult", "class") or ""
     check("gemini preview result ok", "Kore" in t20 and "ok" in cls20, t20 + " | " + cls20)
 
-    # 엔진 → ElevenLabs
+    # 엔진 스위치 3종 (그리고 목소리를 고르면 ElevenLabs로 자동 전환되는지 아래에서 확인)
     page.click(".seg-btn[data-engine=elevenlabs]")
     page.wait_for_timeout(150)
     check("engine switch elevenlabs", page.evaluate("() => window.__marsHud.cfg.ttsEngine") == "elevenlabs")
     check("eleven box active", page.evaluate("() => document.querySelector('#elevenBox').classList.contains('engine-active')"))
     check("tts badge shows ElevenLabs needs setup", "ElevenLabs" in page.inner_text("#ttsBadgeText"), page.inner_text("#ttsBadgeText"))
+    page.click(".seg-btn[data-engine=browser]")
+    page.wait_for_timeout(150)
+    check("engine switch browser", page.evaluate("() => window.__marsHud.cfg.ttsEngine") == "browser" and "브라우저" in page.inner_text("#ttsBadgeText"), page.inner_text("#ttsBadgeText"))
+    page.click(".seg-btn[data-engine=gemini]")
+    page.wait_for_timeout(150)
+    check("engine back to gemini", page.evaluate("() => window.__marsHud.cfg.ttsEngine") == "gemini" and "Gemini · Kore" in page.inner_text("#ttsBadgeText"), page.inner_text("#ttsBadgeText"))
 
-    # ElevenLabs 키 + 목록 불러오기
+    # ElevenLabs 키 + 목록 불러오기 → Mars 자동 선택 + 엔진 자동 전환
     page.fill("#elKey", FAKE_EL)
     page.click("#btnElVoices")
     page.wait_for_timeout(700)
@@ -245,6 +251,8 @@ def desktop_suite(browser, mocks, httpd):
     check("EL voices dropdown filled", len(opts) == 3 and any("Mars" in o[1] for o in opts), opts)
     check("Mars auto-selected", page.input_value("#elVoiceSel") == "voiceMars0001" and page.input_value("#elVoiceId") == "voiceMars0001")
     check("cfg.elVoiceId=voiceMars0001", page.evaluate("() => window.__marsHud.cfg.elVoiceId") == "voiceMars0001")
+    check("picking Mars auto-switches engine to ElevenLabs", page.evaluate("() => window.__marsHud.cfg.ttsEngine") == "elevenlabs" and page.evaluate("() => document.querySelector('.seg-btn.active').dataset.engine") == "elevenlabs", page.evaluate("() => window.__marsHud.cfg.ttsEngine"))
+    check("badge ElevenLabs · Mars after list load", "ElevenLabs · Mars" in page.inner_text("#ttsBadgeText"), page.inner_text("#ttsBadgeText"))
     check("EL key stored in localStorage only", page.evaluate("() => localStorage.getItem('marshud_elevenlabs_key_v1')") == FAKE_EL)
     check("EL list result ok", "ok" in (page.get_attribute("#elListResult", "class") or ""), page.inner_text("#elListResult"))
 

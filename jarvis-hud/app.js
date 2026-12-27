@@ -1927,11 +1927,16 @@
   function applyElVoice(id, name) {
     cfg.elVoiceId = String(id || '').trim();
     cfg.elVoiceName = String(name || '');
+    /* 목소리를 고르면 바로 그 목소리로 읽히게 엔진도 ElevenLabs로 맞췄다 */
+    const switched = cfg.ttsEngine !== 'elevenlabs';
+    if (switched) cfg.ttsEngine = 'elevenlabs';
     saveCfg();
     if (el.elVoiceId) el.elVoiceId.value = cfg.elVoiceId;
     elFallbackNoted = '';
     syncElNow();
+    syncEngineUI();
     syncTtsBadge();
+    return switched;
   }
 
   function setResult(target, msg, cls) {
@@ -2000,9 +2005,9 @@
       const mars = list.find((v) => /mars/i.test(v.name));
       if (mars) {
         el.elVoiceSel.value = mars.id;
-        applyElVoice(mars.id, mars.name);
-        setResult(el.elListResult, list.length + '개 불러옴 · ' + mars.name + ' 자동 선택', 'ok');
-        toast('ElevenLabs 목소리 ' + list.length + '개를 불러와 ' + mars.name + '를 선택했습니다.');
+        const switched = applyElVoice(mars.id, mars.name);
+        setResult(el.elListResult, list.length + '개 불러옴 · ' + mars.name + ' 자동 선택' + (switched ? ' · 엔진 ElevenLabs' : ''), 'ok');
+        toast('ElevenLabs 목소리 ' + list.length + '개를 불러와 ' + mars.name + '를 선택했습니다.' + (switched ? ' 음성 엔진도 ElevenLabs로 바꿨습니다.' : ''));
       } else {
         setResult(el.elListResult, list.length + '개 불러왔습니다. 목록에서 사용할 목소리를 골라 주세요.', 'ok');
         toast('ElevenLabs 목소리 ' + list.length + '개를 불러왔습니다.');
@@ -2206,8 +2211,8 @@
   el.elVoiceSel.addEventListener('change', () => {
     const v = storedElVoices().find((x) => x.id === el.elVoiceSel.value);
     if (v) {
-      applyElVoice(v.id, v.name);
-      setResult(el.elTestResult, v.name + ' 선택됨 · 테스트 듣기로 확인해 보세요.', '');
+      const switched = applyElVoice(v.id, v.name);
+      setResult(el.elTestResult, v.name + ' 선택됨' + (switched ? ' · 엔진 ElevenLabs로 전환' : '') + ' · 테스트 듣기로 확인해 보세요.', '');
     }
   });
   el.elVoiceId.addEventListener('input', () => {

@@ -47,7 +47,7 @@
 | `style.css` | 다크 사이버네틱 테마(`#050b14` · 시안 `#00e5ff` · 골드 `#ffc65c`), 데스크톱·모바일 반응형 |
 | `app.js` | 캔버스 렌더러 · 상태 머신 · 음성 인식/TTS(3엔진) · ElevenLabs · 오픈북 · Gemini 호출 · 계획 파싱 · 설정 저장 |
 | `build_jarvis_single.py` | 단독 HTML 빌드 → `downloads/마르스_자비스_HUD.html` (오픈북 내장 사본 포함) |
-| `verify_jarvis_v2.py` | **v2 검증(98항목)** — 저장소 루트 서버, Gemini/ElevenLabs 가짜 응답 목, 오픈북 fetch, 데스크톱·모바일 캡처, 키 스캔 |
+| `verify_jarvis_v2.py` | **v2 검증(102항목)** — 저장소 루트 서버, Gemini/ElevenLabs 가짜 응답 목, 오픈북 fetch, 데스크톱·모바일 캡처, 키 스캔 |
 | `verify_jarvis_local.py` | 기존 로컬 검증(22항목, 콘솔 오류 0) |
 | `shots_jarvis.py` | 대표 스크린샷 생성(데스크톱·모바일) |
 | `verify_jarvis_live.py` | 배포본(GitHub Pages) 실측 |
@@ -57,7 +57,7 @@
 ```bash
 export LD_LIBRARY_PATH=/workspace/.chromelibs/lib:/workspace/.chromelibs/root/usr/lib/x86_64-linux-gnu
 export PLAYWRIGHT_BROWSERS_PATH=/workspace/.pw-browsers
-python3 verify_jarvis_v2.py          # v2 98항목 (권장)
+python3 verify_jarvis_v2.py          # v2 102항목 (권장)
 python3 verify_jarvis_local.py       # 기존 22항목
 python3 build_jarvis_single.py       # 단독 파일
 python3 verify_jarvis_live.py        # 배포 후 실측
